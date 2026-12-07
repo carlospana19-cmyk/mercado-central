@@ -2,7 +2,7 @@ import { supabase } from './supabase-client.js';
 import { generateAttributesHTML, UIComponents, cleanLocationString } from './UIComponents.js';
 import { DEFAULT_CATEGORIES } from './config-categories.js';
 import { generateLikeButtonHTML, initializeAllCardLikes, setupLikesObserver } from './likes-logic.js';
-import { urlDetalle, precioTexto, badgeDe, inicialDe, esc } from './utilidades-ui.js';
+import { urlDetalle, precioTexto, badgeDe, inicialDe, esc, COLUMNAS_TARJETA } from './utilidades-ui.js';
 import { tarjetaAnuncioHTML } from './tarjeta-anuncio.js';
 import { observarImpresiones } from './impresiones.js';
 
@@ -268,7 +268,7 @@ async function loadAndFilterResults() {
 
     let queryBuilder = supabase
       .from('anuncios')
-      .select('*, imagenes(url_imagen), profiles(nombre_negocio, nombre_completo, url_foto_perfil)', { count: 'exact' })
+      .select(`${COLUMNAS_TARJETA}, imagenes(url_imagen), profiles(nombre_negocio, nombre_completo, url_foto_perfil)`, { count: 'exact' })
       // Orden simple por fecha - el ordenamiento jerárquico se hace en frontend
       .order('fecha_publicacion', { ascending: false });
 

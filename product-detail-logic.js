@@ -4,6 +4,7 @@ import { initDetailChatForm } from './chat-logic.js';
 import { tarjetaAnuncioHTML } from './tarjeta-anuncio.js';
 import { initializeAllCardLikes } from './likes-logic.js';
 import { observarImpresiones } from './impresiones.js';
+import { COLUMNAS_TARJETA } from './utilidades-ui.js';
 // Tu API Key de Google Maps
 const MAPS_API_KEY_DETALLE = 'AIzaSyBijfhc6uDfEfzAreBjH_tJpYpc1yDvFas';
 
@@ -951,7 +952,7 @@ async function loadSellerMoreAds(ad) {
     try {
         const { data: ads, error } = await supabase
             .from('anuncios')
-            .select('*, imagenes(url_imagen), profiles(nombre_negocio, nombre_completo, url_foto_perfil)')
+            .select(`${COLUMNAS_TARJETA}, imagenes(url_imagen), profiles(nombre_negocio, nombre_completo, url_foto_perfil)`)
             .eq('user_id', ad.user_id)
             .order('fecha_publicacion', { ascending: false })
             .limit(200);

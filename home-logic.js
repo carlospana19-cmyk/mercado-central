@@ -3,7 +3,7 @@
 import { supabase } from './supabase-client.js';
 import { generateAttributesHTML, UIComponents, cleanLocationString } from './UIComponents.js';
 import { generateLikeButtonHTML, initializeAllCardLikes } from './likes-logic.js';
-import { urlDetalle, precioTexto, badgeDe, inicialDe, videoBotonHTML, esc } from './utilidades-ui.js';
+import { urlDetalle, precioTexto, badgeDe, inicialDe, videoBotonHTML, esc, COLUMNAS_TARJETA } from './utilidades-ui.js';
 import { getSellerReviewStats } from './reviews-logic.js';
 import { HERO_ADS } from './hero-ads.js';
 import { observarImpresiones } from './impresiones.js';
@@ -89,7 +89,7 @@ export function initializeHomePage() {
             // Solo mostramos anuncios Destacados en la sección Recién Agregado
             let { data: premiumAds, error: premiumError } = await supabase
                 .from('anuncios')
-                .select('*, imagenes(url_imagen), profiles(id, nombre_negocio, url_foto_perfil, nombre_completo)')
+                .select(`${COLUMNAS_TARJETA}, imagenes(url_imagen), profiles(id, nombre_negocio, url_foto_perfil, nombre_completo)`)
                 .eq('featured_plan', 'destacado')
                 .order('created_at', { ascending: false })
                 .limit(100);
@@ -105,7 +105,7 @@ export function initializeHomePage() {
                 console.warn('⚠️ Columna is_sold no existe. Mostrando todos los anuncios Destacados.');
                 const { data: adsWithoutFilter, error: error2 } = await supabase
                     .from('anuncios')
-                    .select('*, profiles(id, nombre_negocio, url_foto_perfil, nombre_completo)')
+                    .select(`${COLUMNAS_TARJETA}, profiles(id, nombre_negocio, url_foto_perfil, nombre_completo)`)
                     .eq('featured_plan', 'destacado')
                     .order('created_at', { ascending: false })
                     .limit(20);
@@ -130,7 +130,7 @@ export function initializeHomePage() {
                 console.log('Sin destacados: cargando anuncios recientes como respaldo...');
                 const { data: recentAds, error: recentError } = await supabase
                     .from('anuncios')
-                    .select('*, imagenes(url_imagen), profiles(id, nombre_negocio, url_foto_perfil, nombre_completo)')
+                    .select(`${COLUMNAS_TARJETA}, imagenes(url_imagen), profiles(id, nombre_negocio, url_foto_perfil, nombre_completo)`)
                     .order('created_at', { ascending: false })
                     .limit(12);
 

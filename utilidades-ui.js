@@ -9,6 +9,17 @@ export function esc(s) {
     }[c]));
 }
 
+// Columnas de `anuncios` que consumen las tarjetas públicas (home, resultados, relacionados).
+// NUNCA usar select('*'): arrastraría embedding, contact_*, lat/long, créditos IA, etc.
+// Si una tarjeta sale sin dato, añade aquí la columna que falta.
+export const COLUMNAS_TARJETA = [
+    'id', 'user_id', 'titulo', 'descripcion', 'precio', 'categoria', 'subcategoria',
+    'provincia', 'distrito', 'ubicacion', 'direccion_exacta',
+    'url_portada', 'url_galeria', 'url_video', 'atributos_clave', 'enhancements',
+    'is_sold', 'activo', 'created_at', 'fecha_publicacion',
+    'featured_plan', 'featured_until', 'plan_priority', 'visitas'
+].join(', ');
+
 // URL real del detalle de un anuncio (la misma que ya usa search-global.js y las tarjetas actuales).
 export function urlDetalle(idAnuncio) {
     return `detalle-producto.html?id=${encodeURIComponent(idAnuncio)}`;
