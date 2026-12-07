@@ -4,6 +4,7 @@ import { DEFAULT_CATEGORIES } from './config-categories.js';
 import { generateLikeButtonHTML, initializeAllCardLikes, setupLikesObserver } from './likes-logic.js';
 import { urlDetalle, precioTexto, badgeDe, inicialDe, esc } from './utilidades-ui.js';
 import { tarjetaAnuncioHTML } from './tarjeta-anuncio.js';
+import { observarImpresiones } from './impresiones.js';
 
 
 // --- CARRUSEL DE CATEGORÍA ---
@@ -827,6 +828,7 @@ function displayFilteredProducts(ads) {
         return tarjetaAnuncioHTML(ad);
     }).join('');
     container.innerHTML = adsHTML;
+    observarImpresiones(container, 'busqueda');
 
     // ✅ FIJAR: Destruir Swipers previos y guardar referencias
     const existingGallerySwipers = window.activeGallerySwipers || [];

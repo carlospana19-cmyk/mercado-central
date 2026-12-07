@@ -6,6 +6,7 @@ import { generateLikeButtonHTML, initializeAllCardLikes } from './likes-logic.js
 import { urlDetalle, precioTexto, badgeDe, inicialDe, videoBotonHTML, esc } from './utilidades-ui.js';
 import { getSellerReviewStats } from './reviews-logic.js';
 import { HERO_ADS } from './hero-ads.js';
+import { observarImpresiones } from './impresiones.js';
 
 // Escape HTML para contenido de usuario (mismo patrón que escaparHtml en product-detail-logic.js)
 const AMP_HOME = String.fromCharCode(38); // "&" sin escribir la entidad literal
@@ -539,6 +540,7 @@ const getVideoEmbedUrl = (videoUrl) => {
             // === FIN: Lógica de renderizado ===
 
             container.innerHTML = adsHTML;
+            observarImpresiones(container, 'home');
 
             // Destruir swipers anteriores
             const existingSwipers = window.activeSwipers || [];

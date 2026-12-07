@@ -3,6 +3,7 @@ import { ReviewModal, hasUserReviewedSeller, getSellerReviews, getSellerReviewSt
 import { initDetailChatForm } from './chat-logic.js';
 import { tarjetaAnuncioHTML } from './tarjeta-anuncio.js';
 import { initializeAllCardLikes } from './likes-logic.js';
+import { observarImpresiones } from './impresiones.js';
 // Tu API Key de Google Maps
 const MAPS_API_KEY_DETALLE = 'AIzaSyBijfhc6uDfEfzAreBjH_tJpYpc1yDvFas';
 
@@ -468,11 +469,6 @@ async function displayProductDetails(ad, openChat = false, galleryImages = []) {
     try {
         if (typeof initShareActions === 'function') initShareActions(ad);
     } catch(e) { console.warn('Error con initShareActions:', e); }
-    // ✅ FASE 2: sección "Más anuncios de [Nombre]" al final del detalle
-    try {
-        if (ad.user_id) loadSellerMoreAds(ad);
-    } catch(e) { console.warn('Error con más anuncios del vendedor:', e); }
-
     // ✅ FASE 2: sección "Más anuncios de [Nombre]" al final del detalle
     try {
         if (ad.user_id) loadSellerMoreAds(ad);
@@ -989,6 +985,7 @@ async function loadSellerMoreAds(ad) {
         const gridEl = document.getElementById('mas-anuncios-grid');
         if (gridEl) {
             gridEl.innerHTML = otros.slice(0, 8).map(tarjetaAnuncioHTML).join('');
+            observarImpresiones(gridEl, 'detalle_relacionados');
             try {
                 initializeAllCardLikes();
             } catch (e) { console.warn('Error inicializando likes (más anuncios):', e); }
