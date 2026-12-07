@@ -120,6 +120,11 @@ function updatePlanRestrictions(plan) {
 // =====================================================
 // FUNCIÓN PARA MARCAR TOKEN COMO USADO (solo después de guardar anuncio)
 // =====================================================
+/**
+ * @deprecated desde 2026-12-05. El token se canjea con la RPC canjear_token_anuncio
+ * sobre el anuncio ya creado; la RPC consume el token. No volver a usar: estos calculos
+ * en cliente fueron la causa del bug de featured_until nulo (anuncios 225/228/229/230).
+ */
 async function markTokenAsUsed(tokenData) {
     if (!tokenData || !tokenData.id) {
         console.log('No hay token para marcar como usado');
@@ -174,6 +179,11 @@ function normalizeTokenPlan(plan) {
  * featured_until = el MAYOR entre la fecha ya existente del anuncio y ahora,
  * más los días del token. Nunca acorta un plan vigente.
  */
+/**
+ * @deprecated desde 2026-12-05. El servidor calcula la fecha (RPC canjear_token_anuncio).
+ * No volver a usar: estos calculos en cliente fueron la causa del bug de
+ * featured_until nulo (anuncios 225/228/229/230).
+ */
 function calcFeaturedUntil(currentFeaturedUntil, diasToken) {
     const base = currentFeaturedUntil ? new Date(currentFeaturedUntil).getTime() : 0;
     const hasta = new Date(Math.max(base, Date.now()) + diasToken * MS_DIA_TOKEN);
@@ -183,6 +193,11 @@ function calcFeaturedUntil(currentFeaturedUntil, diasToken) {
 /**
  * Deja la cortesía ligada al anuncio con fecha_fin = featured_until.
  * Actualiza la cortesía indicada (o la existente del anuncio); si no hay, inserta.
+ */
+/**
+ * @deprecated desde 2026-12-05. La RPC canjear_token_anuncio escribe cortesias_aplicadas.
+ * No volver a usar: estos calculos en cliente fueron la causa del bug de
+ * featured_until nulo (anuncios 225/228/229/230).
  */
 async function syncCortesiaConAnuncio({ userId, adId, plan, fechaFin, cortesiaId }) {
     const payload = { anuncio_id: adId, plan_tipo: plan, fecha_fin: fechaFin, activo: true };
@@ -244,6 +259,8 @@ async function recargarAnuncio(anuncioId) {
  * @param {string} codigoRaw
  * @param {number|string} anuncioId
  * @returns {Promise<{ok:boolean, motivo:string, plan?:string, dias?:number, featured_hasta?:string, fecha?:string, anuncio?:object}>}
+ * @deprecated como flujo de publicar: sólo útil cuando exista el panel del anunciante
+ * (tarea 7). Publicar con token canjea desde form-logic.js. No "arreglar": no está rota.
  */
 async function applyTokenToExistingAd(codigoRaw, anuncioId) {
     const codigo = String(codigoRaw ?? '').trim().toUpperCase();
@@ -355,7 +372,13 @@ async function validatePromoToken(tokenCode, selectedPlan) {
  * @param {string} selectedPlan - Plan seleccionado
  * @returns {Object} - Resultado de la operación {success, message}
  */
-async function applyValidatedToken(tokenData, userId, selectedPlan) {
+/**
+ * @deprecated desde 2026-12-05. El token se canjea con la RPC canjear_token_anuncio
+ * sobre el anuncio ya creado. Esta función ya sólo transporta el código
+ * (pendingTokenData.codigo) hacia form-logic.js. No volver a usar: estos calculos
+ * en cliente fueron la causa del bug de featured_until nulo (anuncios 225/228/229/230).
+ */
+async function applyValidatedToken(tokenData, userId, selectedPlan, codigoToken) {
     try {
         // 1. Determinar la fecha de inicio y fin del plan
         const startDate = new Date();
@@ -386,6 +409,7 @@ async function applyValidatedToken(tokenData, userId, selectedPlan) {
         // Se marcará como usado SOLO después de que el anuncio se guarde exitosamente
         setPendingTokenData({
             id: tokenData.id,
+            codigo: String(codigoToken ?? '').trim().toUpperCase(),
             usuario_id: userId,
             plan: normalizeTokenPlan(tokenData.plan_tipo || selectedPlan),
             dias: Number(tokenData.duracion_dias) || durationDays,
@@ -2396,7 +2420,7 @@ window.previewCoverImage = function(event) {
                 console.log('Token valido, aplicando...');
                 showTokenMessageInCard(validationResult.message, true, selectedPlan);
                 
-                const applyResult = await applyValidatedToken(validationResult.tokenData, user.id, selectedPlan);
+                const applyResult = await applyValidatedToken(validationResult.tokenData, user.id, selectedPlan, tokenCode);
                 
                 if (!applyResult.success) {
                     showTokenMessageInCard(applyResult.message, false, selectedPlan);
@@ -2479,7 +2503,7 @@ window.previewCoverImage = function(event) {
                 console.log('Token valido, aplicando...');
                 showTokenMessage(validationResult.message, true);
                 
-                const applyResult = await applyValidatedToken(validationResult.tokenData, user.id, selectedPlan);
+                const applyResult = await applyValidatedToken(validationResult.tokenData, user.id, selectedPlan, tokenCode);
                 
                 if (!applyResult.success) {
                     showTokenMessage(applyResult.message, false);

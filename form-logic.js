@@ -222,20 +222,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const MS_DIA = 24 * 60 * 60 * 1000;
             const diasVigencia = isPaid ? DIAS_PLAN + DIAS_GRATIS : DIAS_GRATIS;
             const hoy = new Date();
-            // Con token: el anuncio queda destacado EXACTAMENTE los días del token.
-            // Sin token: DIAS_PLAN fijo (sin cambios).
-            const tokenPendiente = window.pendingTokenData;
-            const diasToken = tokenPendiente && tokenPendiente.id ? Number(tokenPendiente.dias) : 0;
-            const planToken = tokenPendiente && tokenPendiente.plan ? tokenPendiente.plan : selectedPlan;
-            const usaToken = isPaid && diasToken > 0 && planToken === selectedPlan;
-            if (isPaid) {
-                const diasDestacado = usaToken ? diasToken : DIAS_PLAN;
-                adData.featured_until = new Date(hoy.getTime() + (diasDestacado * MS_DIA)).toISOString();
-            }
-            if (usaToken) {
-                const PLAN_PRIORITY = { premium: 4, destacado: 3, basico: 2 };
-                adData.plan_priority = PLAN_PRIORITY[selectedPlan];
-            }
+            // featured_until y plan_priority NO se envían: el servidor (trigger + RPC
+            // canjear_token_anuncio) es el único que decide el destacado.
             adData.fecha_eliminacion = new Date(hoy.getTime() + (diasVigencia * MS_DIA)).toISOString();
 
             console.log('🚀 Enviando a Supabase (fecha_eliminacion):', {
@@ -250,24 +238,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
             console.log('✅ Anuncio publicado ID:', newAd.id);
 
-            // Tokens (sin cambios)
+            // El token se canjea sobre el anuncio YA CREADO. La RPC valida, consume
+            // el token de forma atomica y aplica el destacado. Una sola via.
             const pendingToken = window.pendingTokenData;
-            if (pendingToken && pendingToken.id) {
-                // cortesias_aplicadas: ligar al anuncio con fecha_fin = featured_until
-                if (usaToken && window.mcTokens) {
-                    await window.mcTokens.syncCortesiaConAnuncio({
-                        userId: user.id,
-                        adId: newAd.id,
-                        plan: selectedPlan,
-                        fechaFin: adData.featured_until,
-                        cortesiaId: pendingToken.cortesia ? pendingToken.cortesia.id : null
-                    });
+            if (pendingToken && pendingToken.codigo) {
+                const { data: canje, error: canjeErr } = await supabase.rpc('canjear_token_anuncio', {
+                    p_codigo: pendingToken.codigo,
+                    p_anuncio_id: newAd.id
+                });
+
+                if (canjeErr || canje?.ok !== true) {
+                    // El anuncio YA existe: no lo borres. Avisa y deja que soporte lo resuelva.
+                    console.error('canje de token fallo tras publicar:', canjeErr?.message, canje);
+                    alert(
+                        'Tu anuncio se publicó, pero el código no se pudo aplicar: ' +
+                        (canje?.motivo || 'error de conexión') +
+                        '. Escríbenos y lo activamos manualmente.'
+                    );
+                } else {
+                    console.log('token canjeado:', canje.plan, canje.featured_hasta);
                 }
-                await window.markTokenAsUsed(pendingToken);
             }
+            window.pendingTokenData = null;
+            sessionStorage.removeItem('tokenApplied');
+            sessionStorage.removeItem('tokenPlanId');
 
             sessionStorage.removeItem('selectedPlan');
-            sessionStorage.removeItem('tokenApplied');
             
             alert('✅ ¡Anuncio publicado exitosamente!');
             window.location.href = `detalle-producto.html?id=${newAd.id}`;
