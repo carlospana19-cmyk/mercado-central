@@ -3,7 +3,7 @@
 import { supabase } from './supabase-client.js';
 import { generateAttributesHTML, UIComponents, cleanLocationString } from './UIComponents.js';
 import { generateLikeButtonHTML, initializeAllCardLikes } from './likes-logic.js';
-import { urlDetalle, precioTexto, badgeDe, inicialDe, videoBotonHTML } from './utilidades-ui.js';
+import { urlDetalle, precioTexto, badgeDe, inicialDe, videoBotonHTML, esc } from './utilidades-ui.js';
 import { getSellerReviewStats } from './reviews-logic.js';
 import { HERO_ADS } from './hero-ads.js';
 
@@ -48,13 +48,15 @@ export function initializeHomePage() {
                 let media = '';
                 if (ad.tipo === 'video' && ad.video) {
                     media = `
-                        <video class="hero-ad-img" autoplay muted loop playsinline src="${ad.video}"></video>`;
+                        <video class="hero-ad-img" autoplay muted loop playsinline src="${esc(ad.video)}"></video>`;
                 } else {
                     media = `
-                        <img class="hero-ad-img" src="${imgSrc}" alt="${ad.empresa || 'Publicidad'}" loading="eager">`;
+                        <img class="hero-ad-img" src="${esc(imgSrc)}" alt="${esc(ad.empresa || 'Publicidad')}" loading="eager">`;
                 }
-                const cta = (ad.link && ad.tipo !== 'link')
-                    ? `<a class="hero-ad-cta" href="${ad.link}" target="_blank" rel="noopener">${ad.texto_cta || 'Conocer más'} <i class="fas fa-arrow-right"></i></a>` : '';
+                // Solo enlaces http(s): un "javascript:..." en href ejecutaría código al hacer clic
+                const linkSeguro = /^https?:\/\//i.test(String(ad.link || '').trim()) ? String(ad.link).trim() : '';
+                const cta = (linkSeguro && ad.tipo !== 'link')
+                    ? `<a class="hero-ad-cta" href="${esc(linkSeguro)}" target="_blank" rel="noopener">${esc(ad.texto_cta || 'Conocer más')} <i class="fas fa-arrow-right"></i></a>` : '';
                 return `
                     <div class="swiper-slide">
                         ${media}
@@ -273,8 +275,8 @@ const getVideoEmbedUrl = (videoUrl) => {
                 if (isVideo) {
                     mediaHTML = `
                         <div class="elite-banner-video-container">
-                            <video autoplay muted loop playsinline class="elite-video-bg" id="elite-video-${ad.id}">
-                                <source src="${videoUrl}" type="video/mp4">
+                            <video autoplay muted loop playsinline class="elite-video-bg" id="elite-video-${esc(ad.id)}">
+                                <source src="${esc(videoUrl)}" type="video/mp4">
                             </video>
                             <div class="video-playing-indicator">
                                 <i class="fas fa-circle"></i> Video
@@ -283,24 +285,24 @@ const getVideoEmbedUrl = (videoUrl) => {
                 } else {
                     mediaHTML = `
                         <div class="elite-banner-image">
-                            <img src="${mainImage}" alt="${ad.titulo}" loading="${index === 0 ? 'eager' : 'lazy'}">
+                            <img src="${esc(mainImage)}" alt="${esc(ad.titulo)}" loading="${index === 0 ? 'eager' : 'lazy'}">
                         </div>`;
                 }
 
                 return `
                 <div class="elite-banner-slide ${activeClass}" data-slide-index="${index}" data-has-video="${isVideo}">
-                    <div class="elite-banner ${soldClass}" data-ad-id="${ad.id}">
+                    <div class="elite-banner ${soldClass}" data-ad-id="${esc(ad.id)}" data-anuncio-id="${esc(ad.id)}">
                         ${sponsoredTag}
                         ${organicTag}
                         ${urgentBadge}
                         ${soldBadge}
                         ${mediaHTML}
                         <div class="elite-banner-content">
-                            <div class="elite-banner-price">${priceFormatted}</div>
-                            <h3 class="elite-banner-title">${ad.titulo}</h3>
+                            <div class="elite-banner-price">${esc(priceFormatted)}</div>
+                            <h3 class="elite-banner-title">${esc(ad.titulo)}</h3>
                             <div class="elite-banner-location">
                                 <i class="fas fa-map-marker-alt"></i>
-                                ${cleanLocationString(ad.corregimiento ? ad.corregimiento + ', ' : '' + (ad.distrito || ad.ubicacion || '') + ', ' + (ad.provincia || 'N/A'))}
+                                ${esc(cleanLocationString(ad.corregimiento ? ad.corregimiento + ', ' : '' + (ad.distrito || ad.ubicacion || '') + ', ' + (ad.provincia || 'N/A')))}
                             </div>
                             ${descripcionHTML}
                             <div class="elite-banner-attributes">
@@ -308,14 +310,14 @@ const getVideoEmbedUrl = (videoUrl) => {
                             </div>
                             <div class="elite-banner-seller">
                                 <div class="elite-seller-avatar ${vendorPhoto ? 'has-image' : ''}">
-                                    ${vendorPhoto ? `<img src="${vendorPhoto}" alt="${vendorName}">` : ''}
+                                    ${vendorPhoto ? `<img src="${esc(vendorPhoto)}" alt="${esc(vendorName)}">` : ''}
                                 </div>
                                 <div class="elite-seller-info">
-                                    <span class="elite-seller-name">${vendorName}</span>
+                                    <span class="elite-seller-name">${esc(vendorName)}</span>
                                     <span class="elite-seller-rating">${starsDisplay}</span>
                                 </div>
                             </div>
-                            <a href="detalle-producto.html?id=${ad.id}&chat=true" class="elite-banner-btn" onclick="event.stopPropagation();">
+                            <a href="detalle-producto.html?id=${encodeURIComponent(ad.id)}&chat=true" class="elite-banner-btn" onclick="event.stopPropagation();">
                                 <i class="fas fa-comment-dots"></i>
                                 Contactar
                             </a>
@@ -350,8 +352,8 @@ const getVideoEmbedUrl = (videoUrl) => {
                 const videoEmbedUrl = getVideoEmbedUrl(ad.url_video);
 
                 const soldClass = ad.is_sold ? 'card-sold' : '';
-                const dataAdId = `data-ad-id="${ad.id}" data-is-sold="${ad.is_sold ? 'true' : 'false'}"`;
-                const dataCategory = ad.categoria ? `data-category="${ad.categoria}"` : '';
+                const dataAdId = `data-ad-id="${esc(ad.id)}" data-anuncio-id="${esc(ad.id)}" data-is-sold="${ad.is_sold ? 'true' : 'false'}"`;
+                const dataCategory = ad.categoria ? `data-category="${esc(ad.categoria)}"` : '';
 
                 // Corona por plan sobre la foto (restaurada del historial, igual que tarjeta-anuncio.js)
                 let coronaHTML = '';
@@ -384,8 +386,8 @@ const getVideoEmbedUrl = (videoUrl) => {
                 const totalFotos = allImages.length;
                 const conteoFotosHTML = totalFotos >= 2 ? `<span class="mc-foto-conteo"><i class="fas fa-camera" aria-hidden="true"></i> ${totalFotos}</span>` : '';
                 const fotoHTML = totalFotos > 0
-                    ? `<img src="${allImages[0]}" alt="${ad.titulo}" loading="lazy">`
-                    : `<div class="mc-card-foto-vacia" aria-hidden="true">${inicialDe(ad.titulo)}</div>`;
+                    ? `<img src="${esc(allImages[0])}" alt="${esc(ad.titulo)}" loading="lazy">`
+                    : `<div class="mc-card-foto-vacia" aria-hidden="true">${esc(inicialDe(ad.titulo))}</div>`;
 
                 // Precio en B/. (o "A consultar") y ubicación en una línea
                 const precio = precioTexto(ad);
@@ -393,19 +395,19 @@ const getVideoEmbedUrl = (videoUrl) => {
 
                 // FASE 1: tarjeta completa clicable → detalle-producto.html?id=... (sin botones encima de la foto)
                 return `
-                    <div class="mc-card card ${soldClass} ${coronaClase}" ${dataAdId} ${dataCategory} data-url="${urlDetalle(ad.id)}" role="link" tabindex="0" aria-label="${ad.titulo}">
+                    <div class="mc-card card ${soldClass} ${coronaClase}" ${dataAdId} ${dataCategory} data-url="${esc(urlDetalle(ad.id))}" role="link" tabindex="0" aria-label="${esc(ad.titulo)}">
                         ${badgesHTML}
                         ${soldBadgeHome}
                         ${coronaHTML}
                         <div class="mc-card-foto ${ad.is_sold ? 'image-sold' : ''}">${conteoFotosHTML}${fotoHTML}${videoBotonHTML(ad)}</div>
                         <div class="mc-card-cuerpo">
                             <div class="mc-card-precio">
-                                <span class="${precio ? 'mc-precio-valor' : 'mc-precio-vacio'}">${precio || 'A consultar'}</span>
+                                <span class="${precio ? 'mc-precio-valor' : 'mc-precio-vacio'}">${esc(precio || 'A consultar')}</span>
                                 ${generateLikeButtonHTML(ad.id, 0, false)}
                             </div>
-                            <h3 class="mc-card-titulo">${ad.titulo}</h3>
+                            <h3 class="mc-card-titulo">${esc(ad.titulo)}</h3>
                             ${estadosHTML}
-                            <p class="mc-card-meta"><i class="fas fa-map-marker-alt" aria-hidden="true"></i><span>${ubicacion}</span></p>
+                            <p class="mc-card-meta"><i class="fas fa-map-marker-alt" aria-hidden="true"></i><span>${esc(ubicacion)}</span></p>
                         </div>
                     </div>`;
             };
@@ -741,7 +743,7 @@ const getVideoEmbedUrl = (videoUrl) => {
 
         } catch (e) {
             console.error("FALLO CRÍTICO DURANTE LA CARGA:", e);
-            if(container) container.innerHTML = `<p>Ocurrió un error al cargar los anuncios. Detalles: ${e.message}</p>`;
+            if(container) container.innerHTML = `<p>Ocurrió un error al cargar los anuncios. Detalles: ${esc(e.message)}</p>`;
         }
     }
 
@@ -768,6 +770,7 @@ function initializeHeroCarousel() {
     const titulo = document.getElementById('hero-titulo');
     if (fondos.length < 2) return;
 
+    // constante local, no requiere esc()
     const titulos = [
         'La plataforma que reúne <span class="highlight-text">muchos mercados</span>',
         'Esto ya se vende cerca de ti'
@@ -903,7 +906,7 @@ function initializeHeroCarouselLegacy() {
                 images = defaultImages;
         }
 
-        // Generar HTML de los slides
+        // Generar HTML de los slides (images son literales de este archivo: constante local, no requiere esc())
         const slidesHTML = images.map(image => `
             <div class="swiper-slide">
                 <img src="${image.src}" alt="${image.alt}" loading="lazy">

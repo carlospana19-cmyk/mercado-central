@@ -70,6 +70,7 @@ function initializeCategoryHero() {
     loadCategoryImages(categoryParam);
 
     function loadCategoryImages(category = 'all') {
+        // constante local, no requiere esc(): todos los src/alt/title son literales de este archivo
         let images = [];
 
         switch(category) {

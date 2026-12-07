@@ -2,6 +2,7 @@
 // ADMIN LOGIC - VERSIÓN MAESTRA INTEGRAL (RESTABLECIDA)
 // =====================================================
 import { supabase } from './supabase-client.js';
+import { esc } from './utilidades-ui.js';
 
 // --- ESTADO GLOBAL ---
 let currentAdminUser = null;
@@ -157,9 +158,9 @@ async function cargarGanancias() {
         const pagosOrdenados = (pagos || []).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
         tbody.innerHTML = pagosOrdenados.map(p => `
             <tr>
-                <td>ID: ${p.user_id.substring(0,8)}</td>
-                <td>${(p.plan_type || 'PLAN').toUpperCase()}</td>
-                <td style="color:#4ade80; font-weight:bold;">$${p.amount_paid}</td>
+                <td>ID: ${esc(p.user_id.substring(0,8))}</td>
+                <td>${esc((p.plan_type || 'PLAN').toUpperCase())}</td>
+                <td style="color:#4ade80; font-weight:bold;">$${esc(p.amount_paid)}</td>
                 <td>${new Date(p.created_at).toLocaleDateString()}</td>
                 <td><span class="status-pill active">EFECTIVO</span></td>
             </tr>`).join('');
@@ -270,19 +271,19 @@ function renderizarInventario(data) {
 
         return `
             <div class="inventario-item">
-                <img src="${imgUrl}" class="inventario-img" onerror="this.src='/imgx-logopng.jpeg'">
+                <img src="${esc(imgUrl)}" class="inventario-img" onerror="this.src='/imgx-logopng.jpeg'">
                 <div class="inventario-info">
-                    <h4>${anuncio.titulo || 'Sin título'}</h4>
+                    <h4>${esc(anuncio.titulo || 'Sin título')}</h4>
                     <div class="inventario-meta">
-                        <span><strong>Vendedor:</strong> ${vendedor}</span>
-                        <span><strong>Categoría:</strong> ${displayNames[anuncio.categoria?.toLowerCase()] || anuncio.categoria}</span>
-                        <span><strong>Precio:</strong> $${anuncio.precio || 0}</span>
+                        <span><strong>Vendedor:</strong> ${esc(vendedor)}</span>
+                        <span><strong>Categoría:</strong> ${esc(displayNames[anuncio.categoria?.toLowerCase()] || anuncio.categoria)}</span>
+                        <span><strong>Precio:</strong> $${esc(anuncio.precio || 0)}</span>
                         <span><strong>Fecha:</strong> ${formatearFecha(anuncio.created_at)}</span>
                         <span class="badge ${anuncio.activo ? 'badge-active' : ''}">${anuncio.activo ? 'Activo' : 'Inactivo'}</span>
                     </div>
                 </div>
                 <div class="inventario-stats">
-                    <div class="number">${anuncio.visitas || 0}</div>
+                    <div class="number">${esc(anuncio.visitas || 0)}</div>
                     <div class="label">visitas</div>
                 </div>
             </div>`;
@@ -310,12 +311,12 @@ async function cargarTokens() {
         if (tbody) {
             tbody.innerHTML = (tks || []).map(t => `
                 <tr>
-                    <td><strong>${t.codigo}</strong></td>
-                    <td>${(t.plan_tipo || '').toUpperCase()}</td>
-                    <td>${t.duracion_dias}</td>
+                    <td><strong>${esc(t.codigo)}</strong></td>
+                    <td>${esc((t.plan_tipo || '').toUpperCase())}</td>
+                    <td>${esc(t.duracion_dias)}</td>
                     <td><span class="badge ${!t.usado && t.activo ? 'badge-active' : ''}">${t.usado ? 'Usado' : (t.activo ? 'Disponible' : 'Inactivo')}</span></td>
                     <td>${formatearFecha(t.created_at)}</td>
-                    <td>${!t.usado && t.activo ? `<button class="btn btn-danger btn-sm" onclick="window.desactivarToken('${t.id}')">X</button>` : '-'}</td>
+                    <td>${!t.usado && t.activo ? `<button class="btn btn-danger btn-sm" data-accion="desactivar-token" data-id="${esc(t.id)}">X</button>` : '-'}</td>
                 </tr>`).join('');
         }
         
@@ -350,12 +351,12 @@ async function cargarUsuarios() {
                     
                     return `
                         <tr>
-                            <td><img src="${foto}" class="user-avatar-mini"></td>
-                            <td>${nombre}</td>
-                            <td>${u.email}</td>
+                            <td><img src="${esc(foto)}" class="user-avatar-mini"></td>
+                            <td>${esc(nombre)}</td>
+                            <td>${esc(u.email)}</td>
                             <td>${new Date(u.created_at).toLocaleDateString()}</td>
                             <td>${rol}</td>
-                            <td><button class="btn-sm btn-gift" onclick="window.asignarTokenDirecto('${u.id}', '${u.whatsapp || u.telefono || ''}')">🎁 Dar Token</button></td>
+                            <td><button class="btn-sm btn-gift" data-accion="dar-token" data-id="${esc(u.id)}" data-phone="${esc(u.whatsapp || u.telefono || '')}">🎁 Dar Token</button></td>
                         </tr>`;
                 } catch (err) {
                     console.error('Error al renderizar usuario:', err);
@@ -401,6 +402,14 @@ window.desactivarToken = async (id) => {
     await supabase.from('plan_tokens').update({ activo: false }).eq('id', id);
     await cargarTokens();
 };
+
+// Listener delegado: reemplaza los onclick inline que interpolaban datos de la base
+document.addEventListener('click', (e) => {
+    const btn = e.target.closest && e.target.closest('[data-accion]');
+    if (!btn) return;
+    if (btn.dataset.accion === 'desactivar-token') window.desactivarToken(btn.dataset.id);
+    else if (btn.dataset.accion === 'dar-token') window.asignarTokenDirecto(btn.dataset.id, btn.dataset.phone);
+});
 
 window.seleccionarCategoria = (cat, el) => {
     document.querySelectorAll('.cat-pill').forEach(p => p.classList.remove('active'));
