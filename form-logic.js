@@ -203,6 +203,19 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             console.log('✅ Plan seleccionado:', selectedPlan);
 
+            // 🔒 GATING POR SERVIDOR: un plan de pago sin token canjeable NO se publica como
+            // de pago (aún no hay pasarela). Se publica como 'free' y se recuerda el plan
+            // deseado para que el usuario lo active por WhatsApp.
+            const pendingToken = window.pendingTokenData;
+            const PLANES_DE_PAGO = ['destacado', 'premium', 'basico'];
+            const planDeseadoSinPagar = (PLANES_DE_PAGO.includes(selectedPlan) && !pendingToken?.codigo)
+                ? selectedPlan
+                : null;
+            if (planDeseadoSinPagar) {
+                sessionStorage.setItem('planDeseado', planDeseadoSinPagar);
+                selectedPlan = 'free';
+            }
+
             // Plan logic (CORREGIDO: jerarquía planes - 60d pagos / 30d free)
             adData.selected_plan = selectedPlan;
             adData.featured_plan = selectedPlan;
@@ -216,7 +229,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // ✅ CICLO: todos los planes duran 30 días. Un plan de pago pasa a gratis
             // al cumplir su mes (featured_until) y el mes gratis termina en la
             // eliminación (fecha_eliminacion = 30 pagos + 30 gratis). Gratis = 30 y se elimina.
-            const isPaid = ['destacado', 'premium', 'basico'].includes(selectedPlan);
+            const isPaid = PLANES_DE_PAGO.includes(selectedPlan);
             const DIAS_PLAN = 30;
             const DIAS_GRATIS = 30;
             const MS_DIA = 24 * 60 * 60 * 1000;
@@ -240,7 +253,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // El token se canjea sobre el anuncio YA CREADO. La RPC valida, consume
             // el token de forma atomica y aplica el destacado. Una sola via.
-            const pendingToken = window.pendingTokenData;
             if (pendingToken && pendingToken.codigo) {
                 const { data: canje, error: canjeErr } = await supabase.rpc('canjear_token_anuncio', {
                     p_codigo: pendingToken.codigo,
@@ -265,8 +277,41 @@ document.addEventListener('DOMContentLoaded', () => {
 
             sessionStorage.removeItem('selectedPlan');
             
+            const urlDetalleAnuncio = `detalle-producto.html?id=${newAd.id}`;
+
+            if (planDeseadoSinPagar) {
+                // Sin pasarela: el anuncio queda gratis y el usuario nos escribe por WhatsApp.
+                const WHATSAPP_SOPORTE = '50763770057';
+                const mensaje = `Hola, publiqué el anuncio #${newAd.id} y quiero activar el plan ${planDeseadoSinPagar}.`;
+                const urlWhatsApp = `https://wa.me/${WHATSAPP_SOPORTE}?text=${encodeURIComponent(mensaje)}`;
+
+                const overlay = document.createElement('div');
+                overlay.setAttribute('role', 'dialog');
+                overlay.setAttribute('aria-modal', 'true');
+                overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:99999;padding:16px;';
+                const caja = document.createElement('div');
+                caja.style.cssText = 'background:#fff;border-radius:12px;max-width:420px;width:100%;padding:24px;text-align:center;font-family:inherit;';
+                const texto = document.createElement('p');
+                texto.style.cssText = 'margin:0 0 16px;font-size:16px;line-height:1.4;';
+                texto.textContent = `Tu anuncio ya está publicado. Para activar el plan ${planDeseadoSinPagar}, escríbenos por WhatsApp`;
+                const enlace = document.createElement('a');
+                enlace.href = urlWhatsApp;
+                enlace.target = '_blank';
+                enlace.rel = 'noopener';
+                enlace.textContent = 'Escribir por WhatsApp';
+                enlace.style.cssText = 'display:block;background:#25D366;color:#fff;padding:12px;border-radius:8px;text-decoration:none;font-weight:600;margin-bottom:10px;';
+                const ver = document.createElement('a');
+                ver.href = urlDetalleAnuncio;
+                ver.textContent = 'Ver mi anuncio';
+                ver.style.cssText = 'display:block;padding:10px;color:#333;text-decoration:underline;';
+                caja.append(texto, enlace, ver);
+                overlay.appendChild(caja);
+                document.body.appendChild(overlay);
+                return;
+            }
+
             alert('✅ ¡Anuncio publicado exitosamente!');
-            window.location.href = `detalle-producto.html?id=${newAd.id}`;
+            window.location.href = urlDetalleAnuncio;
 
         } catch (error) {
             // DEPURACIÓN COMPLETA
