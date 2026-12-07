@@ -26,48 +26,14 @@ function waitForGoogleMaps() {
     });
 }
 
-// ============================================
-// FUNCIÓN: Geocodificar dirección usando Google Maps Geocoder
-// ============================================
-async function geocodeAddress(ad) {
-    // Build address string from available fields
-    const parts = [];
-    if (ad.direccion_exacta) parts.push(ad.direccion_exacta);
-    if (ad.distrito) parts.push(ad.distrito);
-    if (ad.provincia) parts.push(ad.provincia);
-    // Add country to improve geocoding accuracy
-    parts.push('Panama');
-    
-    const address = parts.filter(Boolean).join(', ');
-    if (!address) {
-        return null;
-    }
-    
-    // Ensure Google Maps is loaded
-    await loadGoogleMapsScriptDetalle();
-    await waitForGoogleMaps();
-    
-    if (!window.google || !window.google.maps) {
-        console.error('Google Maps not available for geocoding');
-        return null;
-    }
-    
-    const geocoder = new window.google.maps.Geocoder();
-    return new Promise((resolve) => {
-        geocoder.geocode({ address }, (results, status) => {
-            if (status === window.google.maps.GeocoderStatus.OK && results[0]) {
-                const first = results[0];
-                resolve({
-                    lat: first.geometry.location.lat(),
-                    lng: first.geometry.location.lng(),
-                    formatted_address: first.formatted_address
-                });
-            } else {
-                resolve(null);
-            }
-        });
-    });
-}
+// Columnas del detalle del anuncio. SIN direccion_exacta, direccion_especifica, address,
+// latitude/longitude/latitud/longitud, embedding, contact_*, creditos_ia_* ni *_ia:
+// el mapa sale de la vista vw_mapa_anuncio (coordenadas aproximadas, ~110 m).
+// NO geocodificar en el cliente a partir de la dirección.
+const COLUMNAS_DETALLE = [
+    'id', 'user_id', 'titulo', 'descripcion', 'precio', 'provincia', 'distrito', 'ubicacion',
+    'url_portada', 'url_galeria', 'url_video', 'atributos_clave', 'fecha_publicacion', 'visitas'
+].join(', ');
 
 // ============================================
 // FUNCIÓN: Cargar mapa de solo lectura en detalle del producto
@@ -279,7 +245,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         console.log('Cargando anuncio con ID:', adId);
         const { data: ad, error: adError } = await supabase
             .from('anuncios')
-            .select('*')
+            .select(COLUMNAS_DETALLE)
             .eq('id', adId)
             .single();
 
@@ -739,26 +705,39 @@ async function displayProductDetails(ad, openChat = false, galleryImages = []) {
         mapSection.style.display = 'block';
     }
 
-    // Intentar cargar el mapa con coordenadas precisas si están disponibles
-    if (ad.latitud && ad.longitud) {
-        await loadProductMap(ad.latitud, ad.longitud, ad.ubicacion);
-    } else {
-        // Si no hay coordenadas precisas, intentar geocodificar con la dirección textual
-        const geocoded = await geocodeAddress(ad);
-        if (geocoded) {
-            // Si geocodificación exitosa, mostrar mapa con coordenadas aproximadas
-            await loadProductMap(geocoded.lat, geocoded.lng, geocoded.formatted_address || ad.ubicacion);
-        } else {
-            // Si también falla la geocodificación, ocultar el mapa y mostrar mensaje
-            if (mapSection) {
-                mapSection.style.display = 'none';
+    // Coordenadas APROXIMADAS (~110 m) desde la vista pública. Sin fila = sin mapa.
+    let mapa = null;
+    try {
+        const { data, error: mapaError } = await supabase
+            .from('vw_mapa_anuncio')
+            .select('lat, lng')
+            .eq('anuncio_id', ad.id)
+            .maybeSingle();
+        if (mapaError) console.warn('Error al cargar coordenadas aproximadas:', mapaError);
+        else mapa = data;
+    } catch (e) {
+        console.warn('Error inesperado al cargar el mapa:', e);
+    }
+
+    if (mapa && mapa.lat != null && mapa.lng != null) {
+        try {
+            await loadProductMap(Number(mapa.lat), Number(mapa.lng), 'Ubicación aproximada');
+            if (mapSection && !document.getElementById('mapa-leyenda-aprox')) {
+                const leyenda = document.createElement('p');
+                leyenda.id = 'mapa-leyenda-aprox';
+                leyenda.style.cssText = 'margin:8px 0 0;font-size:.85rem;color:#666;';
+                leyenda.textContent = 'Ubicación aproximada. La dirección exacta se comparte al contactar al vendedor.';
+                const contenedor = document.getElementById('mapa-detalles');
+                if (contenedor) contenedor.insertAdjacentElement('afterend', leyenda);
+                else mapSection.appendChild(leyenda);
             }
-            // Mostrar mensaje de ubicación no especificada
-            const mapContainer = document.getElementById('mapa-detalles');
-            if (mapContainer) {
-                mapContainer.innerHTML = '<div style="text-align: center; padding: 20px; color: #666;">Ubicación no especificada</div>';
-            }
+        } catch (e) {
+            console.warn('No se pudo pintar el mapa:', e);
+            if (mapSection) mapSection.style.display = 'none';
         }
+    } else if (mapSection) {
+        // Sin coordenadas aproximadas: no se pinta mapa
+        mapSection.style.display = 'none';
     }
 }
 
