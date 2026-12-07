@@ -221,64 +221,79 @@ async function syncCortesiaConAnuncio({ userId, adId, plan, fechaFin, cortesiaId
 }
 
 /**
- * Aplica un token YA VALIDADO (validar_token) a un anuncio existente.
- * @param {number|string} adId
- * @param {{id:string, plan_tipo:string, duracion_dias?:number, dias?:number}} tokenData
+ * Recarga el anuncio desde la base (nunca confiar en el estado local tras un canje).
+ * Solo columnas necesarias; no incluye datos de contacto.
  */
-async function applyTokenToExistingAd(adId, tokenData) {
-    try {
-        if (!adId || !tokenData || !tokenData.id) {
-            return { success: false, message: 'Faltan datos del anuncio o del token.' };
-        }
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return { success: false, message: 'Usuario no autenticado.' };
-
-        const plan = normalizeTokenPlan(tokenData.plan_tipo);
-        const priority = TOKEN_PLAN_PRIORITY[plan];
-        const diasToken = Number(tokenData.duracion_dias ?? tokenData.dias);
-        if (!priority || !(diasToken > 0)) {
-            return { success: false, message: 'Token con plan o días inválidos.' };
-        }
-
-        const { data: ad, error: adError } = await supabase
-            .from('anuncios')
-            .select('id, user_id, featured_until')
-            .eq('id', adId)
-            .single();
-        if (adError || !ad) throw adError || new Error('Anuncio no encontrado');
-        if (ad.user_id !== user.id) {
-            return { success: false, message: 'Este anuncio no te pertenece.' };
-        }
-
-        const featuredUntil = calcFeaturedUntil(ad.featured_until, diasToken);
-        const { error: updError } = await supabase
-            .from('anuncios')
-            .update({
-                featured_plan: plan,
-                selected_plan: plan,
-                plan_priority: priority,
-                featured_until: featuredUntil
-            })
-            .eq('id', ad.id);
-        if (updError) throw updError;
-
-        await syncCortesiaConAnuncio({
-            userId: user.id, adId: ad.id, plan, fechaFin: featuredUntil
-        });
-        await markTokenAsUsed(tokenData);
-
-        return { success: true, featured_until: featuredUntil, plan_priority: priority };
-    } catch (error) {
-        console.error('Error aplicando token a anuncio existente:', error);
-        return { success: false, message: 'No se pudo aplicar el token al anuncio.', error };
+async function recargarAnuncio(anuncioId) {
+    const { data, error } = await supabase
+        .from('anuncios')
+        .select('id, selected_plan, featured_plan, plan_priority, featured_until')
+        .eq('id', Number(anuncioId))
+        .single();
+    if (error) {
+        console.warn('No se pudo recargar el anuncio tras el canje:', error.message);
+        return null;
     }
+    return data;
+}
+
+/**
+ * Canjea un token de destacado sobre un anuncio existente vía RPC canjear_token_anuncio.
+ * Toda la validación ocurre en servidor; el cliente NO escribe en `anuncios`
+ * (fn_anuncios_blindaje revierte esas columnas). No calcula fechas en el navegador.
+ * @param {string} codigoRaw
+ * @param {number|string} anuncioId
+ * @returns {Promise<{ok:boolean, motivo:string, plan?:string, dias?:number, featured_hasta?:string, fecha?:string, anuncio?:object}>}
+ */
+async function applyTokenToExistingAd(codigoRaw, anuncioId) {
+    const codigo = String(codigoRaw ?? '').trim().toUpperCase();
+    if (!codigo) return { ok: false, motivo: 'token_invalido' };
+
+    const { data, error } = await supabase.rpc('canjear_token_anuncio', {
+        p_codigo: codigo,
+        p_anuncio_id: Number(anuncioId)
+    });
+
+    if (error) {
+        console.error('canje falló:', error.message);
+        return { ok: false, motivo: 'error_red' };
+    }
+
+    if (data?.ok === true) {
+        const anuncio = await recargarAnuncio(anuncioId); // desde la base, NO estado local
+        return { ...data, anuncio };
+    }
+    return data || { ok: false, motivo: 'error_red' };
+}
+
+/**
+ * Mensaje en español para el usuario según el resultado del canje.
+ * Solo devuelve texto de éxito si resultado.ok === true.
+ */
+function mensajeCanjeToken(resultado) {
+    if (resultado && resultado.ok === true) {
+        return `Código aplicado. Tu anuncio queda destacado hasta ${resultado.featured_hasta}.`;
+    }
+    const motivo = resultado && resultado.motivo;
+    const mensajes = {
+        sin_sesion: 'Inicia sesión para aplicar el código.',
+        token_invalido: 'Ese código no existe o ya fue usado. Revisa el número.',
+        token_expirado: `Ese código venció el ${(resultado && resultado.fecha) || 'día indicado'}. Pídenos uno nuevo.`,
+        token_ajeno: 'Ese código ya está asignado a otra cuenta.',
+        anuncio_ajeno: 'Ese anuncio no es de tu cuenta.',
+        plan_no_aplicable: 'Tu anuncio ya tiene un plan igual o mejor.',
+        plan_desconocido: 'Ese código no es válido para este tipo de anuncio. Escríbenos.',
+        error_red: 'No pudimos conectar. Intenta de nuevo en un momento.'
+    };
+    return mensajes[motivo] || mensajes.error_red;
 }
 
 window.mcTokens = {
     PLAN_PRIORITY: TOKEN_PLAN_PRIORITY,
     calcFeaturedUntil,
     syncCortesiaConAnuncio,
-    applyTokenToExistingAd
+    applyTokenToExistingAd,
+    mensajeCanjeToken
 };
 window.applyTokenToExistingAd = applyTokenToExistingAd;
 
