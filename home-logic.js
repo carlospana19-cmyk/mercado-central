@@ -90,6 +90,7 @@ export function initializeHomePage() {
             let { data: premiumAds, error: premiumError } = await supabase
                 .from('anuncios')
                 .select(`${COLUMNAS_TARJETA}, imagenes(url_imagen), profiles(id, nombre_negocio, url_foto_perfil, nombre_completo)`)
+                .eq('activo', true)
                 .eq('featured_plan', 'destacado')
                 .gt('featured_until', new Date().toISOString())
                 .order('created_at', { ascending: false })
@@ -107,6 +108,7 @@ export function initializeHomePage() {
                 const { data: adsWithoutFilter, error: error2 } = await supabase
                     .from('anuncios')
                     .select(`${COLUMNAS_TARJETA}, profiles(id, nombre_negocio, url_foto_perfil, nombre_completo)`)
+                    .eq('activo', true)
                     .eq('featured_plan', 'destacado')
                     .gt('featured_until', new Date().toISOString())
                     .order('created_at', { ascending: false })
@@ -133,6 +135,7 @@ export function initializeHomePage() {
                 const { data: recentAds, error: recentError } = await supabase
                     .from('anuncios')
                     .select(`${COLUMNAS_TARJETA}, imagenes(url_imagen), profiles(id, nombre_negocio, url_foto_perfil, nombre_completo)`)
+                    .eq('activo', true)
                     .order('created_at', { ascending: false })
                     .limit(12);
 

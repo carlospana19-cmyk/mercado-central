@@ -32,7 +32,8 @@ function waitForGoogleMaps() {
 // NO geocodificar en el cliente a partir de la dirección.
 const COLUMNAS_DETALLE = [
     'id', 'user_id', 'titulo', 'descripcion', 'precio', 'provincia', 'distrito', 'ubicacion',
-    'url_portada', 'url_galeria', 'url_video', 'atributos_clave', 'fecha_publicacion', 'visitas'
+    'url_portada', 'url_galeria', 'url_video', 'atributos_clave', 'fecha_publicacion', 'visitas',
+    'is_sold'
 ].join(', ');
 
 // ============================================
@@ -247,7 +248,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             .from('anuncios')
             .select(COLUMNAS_DETALLE)
             .eq('id', adId)
-            .single();
+            .eq('activo', true)
+            .maybeSingle();
 
         console.log('Respuesta del anuncio:', { ad, adError });
 
@@ -258,8 +260,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         if (!ad) {
-            console.error('Anuncio no encontrado');
-            displayError("El anuncio que buscas no existe.");
+            // No existe o está desactivado: mensaje claro para quien llega desde Google/WhatsApp
+            console.warn('Anuncio no disponible (inexistente o inactivo):', adId);
+            displayNoDisponible();
             return;
         }
 
@@ -933,6 +936,7 @@ async function loadSellerMoreAds(ad) {
             .from('anuncios')
             .select(`${COLUMNAS_TARJETA}, imagenes(url_imagen), profiles(nombre_negocio, nombre_completo, url_foto_perfil)`)
             .eq('user_id', ad.user_id)
+            .eq('activo', true)
             .or('featured_until.is.null,featured_until.gt.' + new Date().toISOString())
             .order('fecha_publicacion', { ascending: false })
             .limit(200);
@@ -1088,6 +1092,20 @@ async function setupReviewButton(ad) {
         console.error('Error configurando botón de reseñas:', error);
         reviewBtn.style.display = 'none';
     }
+}
+
+function displayNoDisponible() {
+    const mainContainer = document.querySelector('.detail-page');
+    if (!mainContainer) return;
+    mainContainer.innerHTML = `
+        <div style="text-align: center; padding: 4rem 2rem; background: white; border-radius: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+            <h1 style="margin-bottom: 1rem;">Anuncio no disponible</h1>
+            <p style="font-size: 1.6rem; color: #666; margin-bottom: 2rem;">Este anuncio ya no está disponible. Puede que se haya vendido o que el anuncio haya expirado.</p>
+            <a href="resultados.html" style="display: inline-block; padding: 1rem 2rem; background: var(--color-primario); color: white; border-radius: 6px; font-size: 1.6rem; text-decoration: none;">
+                Ver otros anuncios
+            </a>
+        </div>
+    `;
 }
 
 function displayError(message) {

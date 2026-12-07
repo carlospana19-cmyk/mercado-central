@@ -39,7 +39,8 @@ async function loadDynamicStats() {
     // Contar anuncios activos
     const { count: adsCount, error: adsError } = await supabase
       .from('anuncios')
-      .select('*', { count: 'exact', head: true });
+      .select('id', { count: 'exact', head: true })
+      .eq('activo', true);
 
     // Contar usuarios registrados directamente de la tabla profiles
     let usersCount = 0;

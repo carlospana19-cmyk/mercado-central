@@ -4,6 +4,7 @@
 // usa el detalle para "Carlos Navarro" y su WhatsApp). Sin datos inventados.
 import { supabase } from './supabase-client.js';
 import { tarjetaAnuncioHTML } from './tarjeta-anuncio.js';
+import { COLUMNAS_TARJETA } from './utilidades-ui.js';
 import { initializeAllCardLikes } from './likes-logic.js';
 
 // Paginación simple: "Cargar más" a partir de 24 anuncios
@@ -71,8 +72,9 @@ async function cargarPerfil() {
         //    la aplican las RLS de Supabase; no se inventa un filtro de estado)
         const { data: ads, error: adsError } = await supabase
             .from('anuncios')
-            .select('*, imagenes(url_imagen), profiles(nombre_negocio, nombre_completo, url_foto_perfil)')
+            .select(`${COLUMNAS_TARJETA}, imagenes(url_imagen), profiles(nombre_negocio, nombre_completo, url_foto_perfil)`)
             .eq('user_id', vendedorId)
+            .eq('activo', true)
             .order('fecha_publicacion', { ascending: false })
             .limit(200);
 

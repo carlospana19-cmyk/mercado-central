@@ -14,6 +14,7 @@ function bind(input, box) {
             const qSin = q.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
             const { data } = await supabase.from('anuncios')
                 .select('id, titulo, precio, url_portada, url_galeria, categoria, provincia, distrito')
+                .eq('activo', true)
                 .limit(100);
             const filtrados = (data || []).filter(a => {
                 const texto = [a.titulo, a.categoria, a.provincia, a.distrito]

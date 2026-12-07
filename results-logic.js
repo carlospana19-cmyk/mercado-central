@@ -269,6 +269,7 @@ async function loadAndFilterResults() {
     let queryBuilder = supabase
       .from('anuncios')
       .select(`${COLUMNAS_TARJETA}, imagenes(url_imagen), profiles(nombre_negocio, nombre_completo, url_foto_perfil)`, { count: 'exact' })
+      .eq('activo', true)
       // Orden simple por fecha - el ordenamiento jerárquico se hace en frontend
       .order('fecha_publicacion', { ascending: false });
 
@@ -352,7 +353,8 @@ async function loadAndFilterResults() {
                 const countsPromises = subcats.map(async (subcat) => {
                     const { count } = await supabase
                         .from('anuncios')
-                        .select('*', { count: 'exact', head: true })
+                        .select('id', { count: 'exact', head: true })
+                        .eq('activo', true)
                         .eq('categoria', mainCategory)
                         .eq('subcategoria', subcat.nombre);
                     return { nombre: subcat.nombre, count: count || 0 };
@@ -366,7 +368,8 @@ async function loadAndFilterResults() {
         const countsPromises = mainCategories.map(async (cat) => {
             const { count } = await supabase
                 .from('anuncios')
-                .select('*', { count: 'exact', head: true })
+                .select('id', { count: 'exact', head: true })
+                .eq('activo', true)
                 .eq('categoria', cat.nombre);
             return { nombre: cat.nombre, count: count || 0 };
         });
