@@ -3,7 +3,7 @@
 // perfil del vendedor y en la sección "Más anuncios" del detalle.
 // Función pura, sin dependencias de Supabase. Toma el anuncio crudo (como viene
 // de la tabla `anuncios` con sus joins) y normaliza la imagen de portada.
-import { urlDetalle, precioTexto, badgeDe, inicialDe, videoBotonHTML, esc } from './utilidades-ui.js';
+import { urlDetalle, precioTexto, badgeDe, inicialDe, videoBotonHTML, esc, planVigente } from './utilidades-ui.js';
 import { cleanLocationString } from './UIComponents.js';
 
 export function tarjetaAnuncioHTML(product) {
@@ -39,7 +39,7 @@ export function tarjetaAnuncioHTML(product) {
     // con el ícono coloreado (los estilos .card-crown-badge ya viven en mc-home.css y mc-results.css).
     let cardExtraClass = '';
     let coronaHTML = '';
-    const plan = ad.featured_plan ? ad.featured_plan.toLowerCase() : 'free';
+    const plan = planVigente(ad); // solo cuenta si featured_until está en el futuro
     if (plan === 'basico') {
         cardExtraClass = 'card-basico';
         coronaHTML = '<div class="card-crown-badge" aria-hidden="true"><i class="fas fa-crown crown-bronze"></i></div>';

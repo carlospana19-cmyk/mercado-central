@@ -954,6 +954,7 @@ async function loadSellerMoreAds(ad) {
             .from('anuncios')
             .select(`${COLUMNAS_TARJETA}, imagenes(url_imagen), profiles(nombre_negocio, nombre_completo, url_foto_perfil)`)
             .eq('user_id', ad.user_id)
+            .or('featured_until.is.null,featured_until.gt.' + new Date().toISOString())
             .order('fecha_publicacion', { ascending: false })
             .limit(200);
 

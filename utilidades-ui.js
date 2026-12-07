@@ -20,6 +20,21 @@ export const COLUMNAS_TARJETA = [
     'featured_plan', 'featured_until', 'plan_priority', 'visitas'
 ].join(', ');
 
+// REGLA: `featured_plan` dice QUÉ plan compró el anuncio; `featured_until` dice SI ESTÁ VIGENTE.
+// Solo la segunda decide. Sin featured_until futuro (null, inválido o vencido) = gratis.
+export function destacadoVigente(anuncio) {
+    const hasta = anuncio && anuncio.featured_until;
+    if (!hasta) return false;
+    const t = new Date(hasta).getTime();
+    return isFinite(t) && t > Date.now();
+}
+
+// Plan efectivo en minúsculas: el comprado si está vigente, 'free' si no.
+export function planVigente(anuncio) {
+    if (!destacadoVigente(anuncio)) return 'free';
+    return anuncio.featured_plan ? String(anuncio.featured_plan).toLowerCase().trim() : 'free';
+}
+
 // URL real del detalle de un anuncio (la misma que ya usa search-global.js y las tarjetas actuales).
 export function urlDetalle(idAnuncio) {
     return `detalle-producto.html?id=${encodeURIComponent(idAnuncio)}`;
@@ -50,7 +65,7 @@ export function esNuevo(anuncio) {
 // Si no hay campo de verificación de vendedor, no se devuelve ningún badge de ese tipo (pendiente).
 export function badgeDe(anuncio) {
     const badges = [];
-    const plan = anuncio && anuncio.featured_plan ? String(anuncio.featured_plan).toLowerCase().trim() : '';
+    const plan = planVigente(anuncio);
     if (plan === 'destacado' || plan === 'top' || plan === 'elite') {
         badges.push({ clase: 'mc-badge mc-badge-destacado', texto: 'Destacado' });
     }

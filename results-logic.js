@@ -2,7 +2,7 @@ import { supabase } from './supabase-client.js';
 import { generateAttributesHTML, UIComponents, cleanLocationString } from './UIComponents.js';
 import { DEFAULT_CATEGORIES } from './config-categories.js';
 import { generateLikeButtonHTML, initializeAllCardLikes, setupLikesObserver } from './likes-logic.js';
-import { urlDetalle, precioTexto, badgeDe, inicialDe, esc, COLUMNAS_TARJETA } from './utilidades-ui.js';
+import { urlDetalle, precioTexto, badgeDe, inicialDe, esc, COLUMNAS_TARJETA, destacadoVigente, planVigente } from './utilidades-ui.js';
 import { tarjetaAnuncioHTML } from './tarjeta-anuncio.js';
 import { observarImpresiones } from './impresiones.js';
 
@@ -312,10 +312,11 @@ async function loadAndFilterResults() {
         // Respaldo solo para filas sin plan_priority (anuncios antiguos): se deriva del plan.
         const PRIORIDAD_POR_PLAN = { premium: 4, destacado: 3, top: 3, basico: 2 };
         const getPlanWeight = (ad) => {
+            // featured_until decide: sin vigencia = gratis, sin importar plan_priority/featured_plan
+            if (!destacadoVigente(ad)) return 1; // 1 = gratis
             const n = Number(ad.plan_priority);
             if (Number.isFinite(n) && n > 0) return n;
-            const plan = ad.featured_plan ? ad.featured_plan.toString().toLowerCase().trim() : '';
-            return PRIORIDAD_POR_PLAN[plan] || 1; // 1 = gratis
+            return PRIORIDAD_POR_PLAN[planVigente(ad)] || 1;
         };
         
         const weightA = getPlanWeight(a);
@@ -502,7 +503,7 @@ function displayFilteredProducts(ads) {
         let cardExtraClass = '';
 
         // === LÓGICA DE BADGES CON CORONAS SEGÚN EL PLAN ===
-        const plan = ad.featured_plan ? ad.featured_plan.toLowerCase() : 'free';
+        const plan = planVigente(ad); // solo cuenta si featured_until está en el futuro
         let crownBadgeHTML = '';
         
         if (plan === 'basico') {

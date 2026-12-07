@@ -3,7 +3,7 @@
 import { supabase } from './supabase-client.js';
 import { generateAttributesHTML, UIComponents, cleanLocationString } from './UIComponents.js';
 import { generateLikeButtonHTML, initializeAllCardLikes } from './likes-logic.js';
-import { urlDetalle, precioTexto, badgeDe, inicialDe, videoBotonHTML, esc, COLUMNAS_TARJETA } from './utilidades-ui.js';
+import { urlDetalle, precioTexto, badgeDe, inicialDe, videoBotonHTML, esc, COLUMNAS_TARJETA, planVigente } from './utilidades-ui.js';
 import { getSellerReviewStats } from './reviews-logic.js';
 import { HERO_ADS } from './hero-ads.js';
 import { observarImpresiones } from './impresiones.js';
@@ -91,6 +91,7 @@ export function initializeHomePage() {
                 .from('anuncios')
                 .select(`${COLUMNAS_TARJETA}, imagenes(url_imagen), profiles(id, nombre_negocio, url_foto_perfil, nombre_completo)`)
                 .eq('featured_plan', 'destacado')
+                .gt('featured_until', new Date().toISOString())
                 .order('created_at', { ascending: false })
                 .limit(100);
 
@@ -107,6 +108,7 @@ export function initializeHomePage() {
                     .from('anuncios')
                     .select(`${COLUMNAS_TARJETA}, profiles(id, nombre_negocio, url_foto_perfil, nombre_completo)`)
                     .eq('featured_plan', 'destacado')
+                    .gt('featured_until', new Date().toISOString())
                     .order('created_at', { ascending: false })
                     .limit(20);
                 ads = adsWithoutFilter || [];
@@ -358,7 +360,7 @@ const getVideoEmbedUrl = (videoUrl) => {
 
                 // Corona por plan sobre la foto (restaurada del historial, igual que tarjeta-anuncio.js)
                 let coronaHTML = '';
-                const planCorona = ad.featured_plan ? ad.featured_plan.toLowerCase() : 'free';
+                const planCorona = planVigente(ad); // solo cuenta si featured_until está en el futuro
                 if (planCorona === 'basico') {
                     coronaHTML = '<div class="card-crown-badge" aria-hidden="true"><i class="fas fa-crown crown-bronze"></i></div>';
                 } else if (planCorona === 'premium') {
