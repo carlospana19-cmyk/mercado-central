@@ -1,4 +1,5 @@
 import { supabase } from './supabase-client.js';
+import { CONTACTO_VENTAS } from './AppConfig.js';
 // Las funciones de token se acceden via window (expuestas por publish-logic.js)
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -281,7 +282,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (planDeseadoSinPagar) {
                 // Sin pasarela: el anuncio queda gratis y el usuario nos escribe por WhatsApp.
-                const WHATSAPP_SOPORTE = '50763770057';
+                const WHATSAPP_SOPORTE = CONTACTO_VENTAS.whatsapp;
                 const mensaje = `Hola, publiqué el anuncio #${newAd.id} y quiero activar el plan ${planDeseadoSinPagar}.`;
                 const urlWhatsApp = `https://wa.me/${WHATSAPP_SOPORTE}?text=${encodeURIComponent(mensaje)}`;
 

@@ -8,6 +8,12 @@ export const REDES_SOCIALES = {
     facebook: 'https://www.facebook.com/mercadoscentral'
 };
 
+// Contacto de ventas (activación de planes por WhatsApp). Única fuente de verdad en JS.
+export const CONTACTO_VENTAS = {
+    whatsapp: '50763770057',
+    etiqueta: '+507 6377-0057'
+};
+
 export const APP_CONFIG = {
     PLAN_LIMITS: {
         'free': { 
