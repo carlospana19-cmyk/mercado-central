@@ -542,7 +542,7 @@ async function displayProductDetails(ad, openChat = false, galleryImages = []) {
         let galleryHTML = `
             <div class="gallery-main">
                 ${badgeConteo}
-                <img id="main-product-image" src="${galleryImages[0]}" alt="${ad.titulo}" loading="eager" onerror="this.src='${FOTO_RESPALDO}'">
+                <img id="main-product-image" src="${escaparHtml(galleryImages[0])}" alt="${escaparHtml(ad.titulo)}" loading="eager" onerror="this.src='${FOTO_RESPALDO}'">
                 ${btnAmpliar}
             </div>
         `;
@@ -552,7 +552,7 @@ async function displayProductDetails(ad, openChat = false, galleryImages = []) {
                 <div class="gallery-thumbnails">
                     ${galleryImages.map((img, index) => `
                         <button type="button" class="thumbnail ${index === 0 ? 'active' : ''}" data-index="${index}">
-                            <img src="${img}" alt="Miniatura ${index + 1}" loading="lazy" onerror="this.src='${FOTO_RESPALDO}'">
+                            <img src="${escaparHtml(img)}" alt="Miniatura ${index + 1}" loading="lazy" onerror="this.src='${FOTO_RESPALDO}'">
                         </button>
                     `).join('')}
                 </div>
@@ -633,7 +633,7 @@ async function displayProductDetails(ad, openChat = false, galleryImages = []) {
             overlay.innerHTML = `
                 <button type="button" class="visor-cerrar" aria-label="Cerrar">✕</button>
                 <button type="button" class="visor-flecha visor-prev" aria-label="Foto anterior"><i class="fas fa-chevron-left" aria-hidden="true"></i></button>
-                <img class="visor-foto" src="${fotos[indice]}" alt="${ad.titulo}">
+                <img class="visor-foto" src="${escaparHtml(fotos[indice])}" alt="${escaparHtml(ad.titulo)}">
                 <button type="button" class="visor-flecha visor-next" aria-label="Foto siguiente"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>
                 <div class="visor-contador">${indice + 1} / ${fotos.length}</div>
             `;
@@ -705,7 +705,7 @@ async function displayProductDetails(ad, openChat = false, galleryImages = []) {
         galleryWrapperEl.insertAdjacentHTML('beforeend', `
             <div class="detail-video" style="padding:16px 0 0;">
                 <div style="position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;">
-                    <iframe src="${videoEmbedUrl}" title="Video de ${String(ad.titulo || 'anuncio').replace(/"/g, '&quot;')}"
+                    <iframe src="${videoEmbedUrl}" title="Video de ${escaparHtml(ad.titulo || 'anuncio')}"
                         style="position:absolute;inset:0;width:100%;height:100%;border:0;"
                         loading="lazy" referrerpolicy="strict-origin-when-cross-origin"
                         allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
@@ -893,7 +893,7 @@ async function loadSellerContactInfo(ad) {
             const avatarHTML = fotoUrl
                 ? `<img class="seller-avatar" src="${escaparHtml(fotoUrl)}" alt="">`
                 : `<span class="seller-avatar seller-avatar-inicial" aria-hidden="true">${escaparHtml(sellerName.trim().charAt(0).toUpperCase())}</span>`;
-            sellerLineEl.innerHTML = `${avatarHTML}<a class="seller-link" href="perfil-vendedor.html?id=${encodeURIComponent(ad.user_id)}">${sellerName}</a>`;
+            sellerLineEl.innerHTML = `${avatarHTML}<a class="seller-link" href="perfil-vendedor.html?id=${encodeURIComponent(ad.user_id)}">${escaparHtml(sellerName)}</a>`;
             // Enlace pequeño gris debajo del nombre: "Ver todos sus anuncios →"
             const verTodosEl = document.getElementById('seller-ver-todos');
             if (verTodosEl) {
@@ -1121,7 +1121,7 @@ function displayError(message) {
         mainContainer.innerHTML = `
             <div style="text-align: center; padding: 4rem 2rem; background: white; border-radius: 1rem; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
                 <h1 style="color: #e74c3c; margin-bottom: 1rem;">Error</h1>
-                <p style="font-size: 1.6rem; color: #666; margin-bottom: 2rem;">${message}</p>
+                <p style="font-size: 1.6rem; color: #666; margin-bottom: 2rem;">${escaparHtml(message)}</p>
                 <button onclick="window.history.back()" style="padding: 1rem 2rem; background: var(--color-primario); color: white; border: none; border-radius: 6px; font-size: 1.6rem; cursor: pointer;">
                     Volver atrás
                 </button>
@@ -1133,7 +1133,7 @@ function displayError(message) {
             <div style="text-align: center; padding: 4rem 2rem; min-height: 100vh; display: flex; align-items: center; justify-content: center;">
                 <div>
                     <h1 style="color: #e74c3c; margin-bottom: 1rem;">Error</h1>
-                    <p style="font-size: 1.6rem; color: #666; margin-bottom: 2rem;">${message}</p>
+                    <p style="font-size: 1.6rem; color: #666; margin-bottom: 2rem;">${escaparHtml(message)}</p>
                     <button onclick="window.history.back()" style="padding: 1rem 2rem; background: #00bfae; color: white; border: none; border-radius: 6px; font-size: 1.6rem; cursor: pointer;">
                         Volver atrás
                     </button>

@@ -1,6 +1,14 @@
 // utilidades-ui.js — Ayudantes de presentación para las tarjetas (FASE 1) y fecha relativa (FASE 4).
 // Funciones puras, sin dependencias de Supabase. Usadas por home-logic.js y results-logic.js.
 
+// Escapa texto para interpolarlo en HTML (contenido y atributos). Úsalo en TODO valor
+// que venga de la base de datos y se inserte en una plantilla con innerHTML.
+export function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
 // URL real del detalle de un anuncio (la misma que ya usa search-global.js y las tarjetas actuales).
 export function urlDetalle(idAnuncio) {
     return `detalle-producto.html?id=${encodeURIComponent(idAnuncio)}`;

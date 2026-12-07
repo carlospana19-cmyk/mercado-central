@@ -1,5 +1,6 @@
 // search-global.js — Buscador global (navbar inyectado dinámicamente)
 import { supabase } from './supabase-client.js';
+import { esc } from './utilidades-ui.js';
 
 function bind(input, box) {
     if (!input || !box || input.dataset.bound) return;
@@ -27,15 +28,15 @@ function bind(input, box) {
             }
             box.innerHTML = filtrados.map(a => {
                 const img = a.url_portada || (Array.isArray(a.url_galeria) && a.url_galeria[0]) || 'img/placeholder.jpg';
-                return `<div class="sg-item" data-id="${a.id}">
-                    <img src="${img}" alt="" onerror="this.style.display='none'">
-                    <div class="sg-info"><span class="sg-title">${a.titulo}</span>
-                    <span class="sg-price">${a.precio ? 'B/. ' + Number(a.precio).toLocaleString('es-PA') : (a.provincia || '')}</span></div>
+                return `<div class="sg-item" data-id="${esc(a.id)}">
+                    <img src="${esc(img)}" alt="" onerror="this.style.display='none'">
+                    <div class="sg-info"><span class="sg-title">${esc(a.titulo)}</span>
+                    <span class="sg-price">${esc(a.precio ? 'B/. ' + Number(a.precio).toLocaleString('es-PA') : (a.provincia || ''))}</span></div>
                 </div>`;
             }).join('');
             box.classList.add('open');
             box.querySelectorAll('.sg-item').forEach(el =>
-                el.addEventListener('click', () => window.location.href = `detalle-producto.html?id=${el.dataset.id}`));
+                el.addEventListener('click', () => window.location.href = `detalle-producto.html?id=${encodeURIComponent(el.dataset.id)}`));
         }, 300);
     });
     input.addEventListener('keydown', e => {

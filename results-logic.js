@@ -2,7 +2,7 @@ import { supabase } from './supabase-client.js';
 import { generateAttributesHTML, UIComponents, cleanLocationString } from './UIComponents.js';
 import { DEFAULT_CATEGORIES } from './config-categories.js';
 import { generateLikeButtonHTML, initializeAllCardLikes, setupLikesObserver } from './likes-logic.js';
-import { urlDetalle, precioTexto, badgeDe, inicialDe } from './utilidades-ui.js';
+import { urlDetalle, precioTexto, badgeDe, inicialDe, esc } from './utilidades-ui.js';
 import { tarjetaAnuncioHTML } from './tarjeta-anuncio.js';
 
 
@@ -415,8 +415,8 @@ function displaySubcategoryFilters(subcategoriesWithCounts) {
     }
     container.innerHTML = conAnuncios.map(item => `
         <label class="subcategory-label">
-            <input type="checkbox" name="subcategory" value="${item.nombre}">
-            ${item.nombre} <span class="cat-count">(${item.count})</span>
+            <input type="checkbox" name="subcategory" value="${esc(item.nombre)}">
+            ${esc(item.nombre)} <span class="cat-count">(${esc(item.count)})</span>
         </label>
     `).join('');
     }
@@ -945,14 +945,14 @@ function contactar(adId, contactPhone) {
 function updateSummary(query, category, count) {
     const summaryElement = document.getElementById('results-summary');
     if (!summaryElement) return;
-    let text = `Encontrados <strong>${count}</strong> anuncios`;
-    if (category !== 'all') text += ` en <strong>${category}</strong>`;
+    let text = `Encontrados <strong>${esc(count)}</strong> anuncios`;
+    if (category !== 'all') text += ` en <strong>${esc(category)}</strong>`;
     summaryElement.innerHTML = text;
 }
 
 function displayError(message) {
     const container = document.getElementById('results-container');
-    if (container) container.innerHTML = `<p class="no-results">${message}</p>`;
+    if (container) container.innerHTML = `<p class="no-results">${esc(message)}</p>`;
 }
 
 // --- FUNCIÓN DE PAGINACIÓN ---

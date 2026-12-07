@@ -3,7 +3,7 @@
 // perfil del vendedor y en la sección "Más anuncios" del detalle.
 // Función pura, sin dependencias de Supabase. Toma el anuncio crudo (como viene
 // de la tabla `anuncios` con sus joins) y normaliza la imagen de portada.
-import { urlDetalle, precioTexto, badgeDe, inicialDe, videoBotonHTML } from './utilidades-ui.js';
+import { urlDetalle, precioTexto, badgeDe, inicialDe, videoBotonHTML, esc } from './utilidades-ui.js';
 import { cleanLocationString } from './UIComponents.js';
 
 export function tarjetaAnuncioHTML(product) {
@@ -90,30 +90,30 @@ export function tarjetaAnuncioHTML(product) {
     const totalFotos = galeria.length;
     const conteoFotosHTML = totalFotos >= 2 ? `<span class="mc-foto-conteo"><i class="fas fa-camera" aria-hidden="true"></i> ${totalFotos}</span>` : '';
     const fotoHTML = totalFotos > 0
-        ? `<img src="${galeria[0]}" alt="${ad.titulo}" loading="lazy">`
-        : `<div class="mc-card-foto-vacia" aria-hidden="true">${inicialDe(ad.titulo)}</div>`;
+        ? `<img src="${esc(galeria[0])}" alt="${esc(ad.titulo)}" loading="lazy">`
+        : `<div class="mc-card-foto-vacia" aria-hidden="true">${esc(inicialDe(ad.titulo))}</div>`;
 
     // Precio en B/. (o "A consultar") y ubicación en una línea
     const precio = precioTexto(ad);
     const ubicacionTexto = cleanLocationString(ad.direccion_exacta || (ad.provincia || 'Panamá') + ', ' + (ad.distrito || ad.ubicacion || 'N/A'));
 
     return `
-        <div class="mc-card card ${cardExtraClass} ${soldClass} ${coronaClase}" data-ad-id="${ad.id}" data-url="${urlDetalle(ad.id)}" role="link" tabindex="0" aria-label="${ad.titulo}"${ad.is_sold ? ' style="cursor: default;"' : ''}>
+        <div class="mc-card card ${cardExtraClass} ${soldClass} ${coronaClase}" data-ad-id="${esc(ad.id)}" data-anuncio-id="${esc(ad.id)}" data-url="${esc(urlDetalle(ad.id))}" role="link" tabindex="0" aria-label="${esc(ad.titulo)}"${ad.is_sold ? ' style="cursor: default;"' : ''}>
                 ${badgesHTML}
                 ${soldBadgeResults}
                 ${coronaHTML}
                 <div class="mc-card-foto ${ad.is_sold ? 'image-sold' : ''}">${conteoFotosHTML}${fotoHTML}${videoBotonHTML(ad)}</div>
                 <div class="mc-card-cuerpo">
                         <div class="mc-card-precio">
-                                <span class="${precio ? 'mc-precio-valor' : 'mc-precio-vacio'}">${precio || 'A consultar'}</span>
-                                <button class="like-btn" data-anuncio-id="${ad.id}" data-liked="false" title="Dar me gusta">
+                                <span class="${precio ? 'mc-precio-valor' : 'mc-precio-vacio'}">${esc(precio || 'A consultar')}</span>
+                                <button class="like-btn" data-anuncio-id="${esc(ad.id)}" data-liked="false" title="Dar me gusta">
                                         <i class="far fa-heart"></i>
                                         <span class="likes-count">0</span>
                                 </button>
                         </div>
-                        <h2 class="mc-card-titulo">${ad.titulo}</h2>
+                        <h2 class="mc-card-titulo">${esc(ad.titulo)}</h2>
                         ${estadosHTML}
-                        <p class="mc-card-meta"><i class="fas fa-map-marker-alt" aria-hidden="true"></i><span>${ubicacionTexto}</span></p>
+                        <p class="mc-card-meta"><i class="fas fa-map-marker-alt" aria-hidden="true"></i><span>${esc(ubicacionTexto)}</span></p>
                 </div>
         </div>
     `;
