@@ -95,7 +95,7 @@ export function tarjetaAnuncioHTML(product) {
 
     // Precio en B/. (o "A consultar") y ubicación en una línea
     const precio = precioTexto(ad);
-    const ubicacionTexto = cleanLocationString(ad.direccion_exacta || (ad.provincia || 'Panamá') + ', ' + (ad.distrito || ad.ubicacion || 'N/A'));
+    const ubicacionTexto = cleanLocationString((ad.provincia || 'Panamá') + ', ' + (ad.distrito || ad.ubicacion || 'N/A'));
 
     return `
         <div class="mc-card card ${cardExtraClass} ${soldClass} ${coronaClase}" data-ad-id="${esc(ad.id)}" data-anuncio-id="${esc(ad.id)}" data-url="${esc(urlDetalle(ad.id))}" role="link" tabindex="0" aria-label="${esc(ad.titulo)}"${ad.is_sold ? ' style="cursor: default;"' : ''}>

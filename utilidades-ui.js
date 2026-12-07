@@ -14,7 +14,10 @@ export function esc(s) {
 // Si una tarjeta sale sin dato, añade aquí la columna que falta.
 export const COLUMNAS_TARJETA = [
     'id', 'user_id', 'titulo', 'descripcion', 'precio', 'categoria', 'subcategoria',
-    'provincia', 'distrito', 'ubicacion', 'direccion_exacta',
+    'provincia', 'distrito', 'ubicacion',
+    // direccion_exacta NO va aquí: es la dirección física del vendedor y
+    // viajaría al navegador sin sesión. Si el comprador la necesita, se
+    // revela con sesión al hacer clic, como el teléfono.
     'url_portada', 'url_galeria', 'url_video', 'atributos_clave', 'enhancements',
     'is_sold', 'activo', 'created_at', 'fecha_publicacion',
     'featured_plan', 'featured_until', 'plan_priority', 'visitas'

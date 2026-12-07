@@ -394,7 +394,7 @@ const getVideoEmbedUrl = (videoUrl) => {
 
                 // Precio en B/. (o "A consultar") y ubicación en una línea
                 const precio = precioTexto(ad);
-                const ubicacion = cleanLocationString(ad.direccion_exacta || (ad.corregimiento ? ad.corregimiento + ', ' : '') + (ad.distrito || ad.ubicacion || '') + ', ' + (ad.provincia || 'Panamá'));
+                const ubicacion = cleanLocationString((ad.distrito || ad.ubicacion || '') + ', ' + (ad.provincia || 'Panamá'));
 
                 // FASE 1: tarjeta completa clicable → detalle-producto.html?id=... (sin botones encima de la foto)
                 return `
