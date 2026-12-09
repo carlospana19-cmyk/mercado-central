@@ -115,5 +115,5 @@ mcI18nAdd("en", {
 "Tu cuenta fue eliminada.": "Your account was deleted.",
 "Gracias por haber usado Mercados Central.": "Thank you for using Mercados Central.",
 "Ir al inicio": "Go to home",
-"No se pudo eliminar tu cuenta. Intenta de nuevo o escríbenos a administrador@mercadoscentral.com.": "Could not delete your account. Try again or write to us at administrador@mercadoscentral.com."
+"No se pudo eliminar tu cuenta. Intenta de nuevo o escríbenos a soporte@mercadoscentral.com.": "Could not delete your account. Try again or write to us at soporte@mercadoscentral.com."
 });

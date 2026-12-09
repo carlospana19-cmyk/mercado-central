@@ -15,6 +15,9 @@ export const CONTACTO_VENTAS = {
 };
 
 export const APP_CONFIG = {
+    SENTRY_LOADER_KEY: 'a8c7a85a5b23ad919a46a8b8018c03f8',
+    VERSION: '1.0.0', // subir en cada deploy relevante
+
     PLAN_LIMITS: {
         'free': { 
             maxFotos: 5, 

@@ -90,7 +90,7 @@ async function init() {
                 '<a class="del-btn" style="display:inline-block;text-decoration:none" href="index.html">Ir al inicio</a>';
         } catch (e) {
             console.error('Eliminar cuenta:', e);
-            say('No se pudo eliminar tu cuenta. Intenta de nuevo o escríbenos a administrador@mercadoscentral.com.', false);
+            say('No se pudo eliminar tu cuenta. Intenta de nuevo o escríbenos a soporte@mercadoscentral.com.', false);
             btn.disabled = false;
             input.disabled = false;
         }

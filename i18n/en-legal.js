@@ -122,5 +122,5 @@ mcI18nAdd("en", {
 "o por WhatsApp al": "or on WhatsApp at",
 "Para ejercer tus derechos o hacer consultas sobre privacidad, escribe a": "To exercise your rights or make privacy inquiries, write to",
 "Puedes eliminar tu cuenta y tus datos en cualquier momento desde la app (Mi Panel → Eliminar mi cuenta) o en": "You can delete your account and your data at any time from the app (My Panel → Delete my account) or at",
-"Para ejercer estos derechos, escríbenos a administrador@mercadoscentral.com. Responderemos en un plazo razonable conforme a la ley.": "To exercise these rights, write to us at administrador@mercadoscentral.com. We will respond within a reasonable time in accordance with the law."
+"Para ejercer estos derechos, escríbenos a soporte@mercadoscentral.com. Responderemos en un plazo razonable conforme a la ley.": "To exercise these rights, write to us at soporte@mercadoscentral.com. We will respond within a reasonable time in accordance with the law."
 });
