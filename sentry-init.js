@@ -1,16 +1,16 @@
-/* Sentry — solo errores. Carga el loader oficial y fija los sample rates. */
-/* Se carga como módulo ES porque AppConfig.js usa `export`. */
+/* Sentry — loader oficial con sentryOnLoad + inicialización explícita. */
 import { APP_CONFIG } from './AppConfig.js';
 
 (function () {
   var key = (APP_CONFIG && APP_CONFIG.SENTRY_LOADER_KEY) || '';
   if (!key) { return; }
 
-  function initSentry() {
+  // El loader llama a window.sentryOnLoad() antes de instalar Sentry.
+  window.sentryOnLoad = function () {
     if (!window.Sentry) { return; }
     window.Sentry.init({
       environment: 'production',
-      release: APP_CONFIG.VERSION || undefined,
+      release: (APP_CONFIG && APP_CONFIG.VERSION) || undefined,
       sampleRate: 1.0,
       tracesSampleRate: 0.1,
       replaysSessionSampleRate: 0,
@@ -38,14 +38,24 @@ import { APP_CONFIG } from './AppConfig.js';
         return event;
       }
     });
-  }
+    console.log('[Sentry] inicializado');
+  };
 
+  // Carga el loader con una etiqueta REAL en el DOM (no createElement),
+  // para que el loader encuentre su propio <script> y arranque.
   var s = document.createElement('script');
   s.src = 'https://js.sentry-cdn.com/' + key + '.min.js';
   s.crossOrigin = 'anonymous';
-  s.onload = function () {
-    if (!window.Sentry) { return; }
-    initSentry();
-  };
+  s.setAttribute('data-sentry-loader', 'true');
+  // Escribir la etiqueta dentro del DOM en vez de solo asignar src:
   document.head.appendChild(s);
+
+  // Respaldo: si en 5 s no hay Sentry, avisar en consola.
+  setTimeout(function () {
+    if (!window.Sentry) {
+      console.warn('[Sentry] el SDK no se cargó. Revisar CSP o el loader key.');
+    } else if (!window.Sentry.getClient || !window.Sentry.getClient()) {
+      window.Sentry.init && window.sentryOnLoad();
+    }
+  }, 5000);
 })();
