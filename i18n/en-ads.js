@@ -136,6 +136,19 @@ mcI18nPattern("en", /^(\d+) estacionamiento\(s\)$/, function (m) { return m[1] +
 mcI18nPattern("en", /^(\d+) años?$/, function (m) { return m[1] + (m[1] === "1" ? " year" : " years"); });
 mcI18nPattern("en", /^(\d+) créditos IA$/, function (m) { return m[1] + " AI credits"; });
 mcI18nPattern("en", /^Resultados para "(.*)"$/, function (m) { return 'Results for "' + m[1] + '"'; });
+mcI18nPattern("en", /^Página (\d+) · (\d+) anuncios$/, function (m) { return "Page " + m[1] + " · " + m[2] + " ads"; });
+mcI18nPattern("en", /^Mostrados (\d+) de (\d+) anuncios\.$/, function (m) { return "Showing " + m[1] + " of " + m[2] + " ads."; });
+mcI18nPattern("en", /^Búsqueda por foto: (.+)$/, function (m) { return "Photo search: " + m[1]; });
+mcI18nPattern("en", /^Opciones por foto: (.+)$/, function (m) { return "Photo options: " + m[1]; });
+mcI18nPattern("en", /^Anuncios con datos que coinciden con (.+)$/, function (m) { return "Ads with matching catalog details for " + m[1]; });
+mcI18nPattern("en", /^Anuncios con datos que coinciden con (.+): $/, function (m) { return "Ads with matching catalog details for " + m[1] + ": "; });
+mcI18nPattern("en", /^Posible identificación: (.+)$/, function (m) { return "Possible identification: " + m[1]; });
+mcI18nPattern("en", /^Identifiqué: (.+)\. Revisa o edita el texto y pulsa Buscar; no necesitas escribir si está bien\.$/, function (m) { return "Identified: " + m[1] + ". Review or edit the text and press Search; no typing is needed if it looks right."; });
+mcI18nPattern("en", /^Posible identificación: (.+)\. Revisa o edita el texto y pulsa Buscar; no necesitas escribir si está bien\.$/, function (m) { return "Possible identification: " + m[1] + ". Review or edit the text and press Search; no typing is needed if it looks right."; });
+mcI18nPattern("en", /^Sin coincidencias exactas para (.+)\. Prueba otra foto o edita la búsqueda\.$/, function (m) { return "No exact matches for " + m[1] + ". Try another photo or edit the search."; });
+mcI18nPattern("en", /^Sin coincidencias exactas\. Opciones relacionadas: $/, function () { return "No exact matches. Related options: "; });
+mcI18nPattern("en", /^ para (.+)\.$/, function (m) { return " for " + m[1] + "."; });
+mcI18nPattern("en", /^No encontramos coincidencias para (.+)\. Prueba otra foto o edita la búsqueda\.$/, function (m) { return "We couldn't find matches for " + m[1] + ". Try another photo or edit the search."; });
 mcI18nPattern("en", /^Explora nuestra selección de (.+)$/, function (m, t) { return "Explore our selection of " + (t(m[1]) || m[1]).toLowerCase(); });
 mcI18nPattern("en", /^Anuncios de (.+) — MercadosCentral$/, function (m) { return "Ads from " + m[1] + " — MercadosCentral"; });
 mcI18nPattern("en", /^Anuncios de (.+)$/, function (m) { return "Ads from " + m[1]; });
@@ -143,3 +156,19 @@ mcI18nPattern("en", /^Más anuncios de (.+)$/, function (m) { return "More ads f
 mcI18nPattern("en", /^Vende desde (\S+) (\d{4})$/, function (m, t) { return "Selling since " + (t(m[1]) || m[1]) + " " + m[2]; });
 mcI18nPattern("en", /^Calificar a (.+)$/, function (m) { return "Rate " + m[1]; });
 mcI18nPattern("en", /^Hola, estoy interesado en tu anuncio: (.+)\. ¿Sigue disponible\?$/, function (m) { return "Hello, I'm interested in your ad: " + m[1] + ". Is it still available?"; });
+mcI18nAdd("en", {
+"Coincidencia exacta de atributos": "Exact attribute match",
+"Candidato, identidad no confirmada": "Candidate, identity not confirmed",
+"Relacionado": "Related"
+});
+
+mcI18nAdd("en", {
+"Inicia sesión para buscar con una foto.": "Sign in to search with a photo.",
+"Iniciar sesión": "Sign in",
+"La sesión todavía se está inicializando. Intenta de nuevo.": "Your session is still initializing. Please try again.",
+"Comprobando tu sesión. Intenta de nuevo en un momento.": "Checking your session. Please try again in a moment.",
+"No se pudo comprobar la sesión. Intenta de nuevo.": "Couldn't verify your session. Please try again.",
+"Límite diario de búsqueda por foto alcanzado.": "Daily photo-search limit reached.",
+"El análisis tardó demasiado. Intenta de nuevo.": "Photo analysis took too long. Please try again.",
+"Búsqueda por foto cancelada.": "Photo search cancelled."
+});

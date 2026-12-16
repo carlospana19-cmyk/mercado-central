@@ -5,6 +5,8 @@ import { generateLikeButtonHTML, initializeAllCardLikes, setupLikesObserver } fr
 import { urlDetalle, precioTexto, badgeDe, inicialDe, esc, COLUMNAS_TARJETA, destacadoVigente, planVigente } from './utilidades-ui.js';
 import { tarjetaAnuncioHTML } from './tarjeta-anuncio.js';
 import { observarImpresiones } from './impresiones.js';
+import { renderResultCards } from './results-renderer.js';
+import { fetchVisualPage } from './visual-search-data.js';
 
 
 // --- CARRUSEL DE CATEGORÍA ---
@@ -18,10 +20,17 @@ function initializeCategoryHero() {
     const params = new URLSearchParams(window.location.search);
     const categoryParam = params.get('category') || 'all';
     const searchQuery = params.get('q') || '';
+    const visualMode = params.get('visual') === '1';
+    const visualIdentity = [params.get('visual_brand'), params.get('visual_model')]
+        .filter(Boolean).join(' ');
 
     // Título dinámico aunque el hero ya no exista (Fase 2)
     if (sectionTitleEl) {
-        if (searchQuery) {
+        if (visualMode && visualIdentity) {
+            sectionTitleEl.textContent = `Búsqueda por foto: ${visualIdentity}`;
+        } else if (visualMode) {
+            sectionTitleEl.textContent = `Opciones por foto: ${params.get('visual_type') || searchQuery}`;
+        } else if (searchQuery) {
             sectionTitleEl.textContent = `Resultados para "${searchQuery}"`;
         } else if (categoryParam !== 'all') {
             const categoryNames = {
@@ -43,7 +52,13 @@ function initializeCategoryHero() {
     let categoryTitle = 'Resultados de Búsqueda';
     let categorySubtitle = 'Encuentra lo que buscas en nuestra plataforma';
 
-    if (searchQuery) {
+    if (visualMode && visualIdentity) {
+        categoryTitle = `Búsqueda por foto: ${visualIdentity}`;
+        categorySubtitle = 'Resultados basados en los atributos del catálogo';
+    } else if (visualMode) {
+        categoryTitle = `Opciones por foto: ${params.get('visual_type') || searchQuery}`;
+        categorySubtitle = 'Opciones relacionadas con lo que se reconoce en la foto';
+    } else if (searchQuery) {
         categoryTitle = `Resultados para "${searchQuery}"`;
         categorySubtitle = `Anuncios relacionados con tu búsqueda`;
     } else if (categoryParam !== 'all') {
@@ -252,9 +267,32 @@ function initializeCategoryHero() {
 // --- PAGINACIÓN ---
 const RESULTS_PER_PAGE = 12; // Número de resultados por página
 let currentPage = 1; // Página actual
+let visualPageCursors = [null];
+let resultsRequestGeneration = 0;
+
+function resultsRequestSignature() {
+    return JSON.stringify([
+        window.location.search,
+        Array.from(document.querySelectorAll('input[name="subcategory"]:checked')).map(cb => cb.value),
+        document.getElementById('price-min').value,
+        document.getElementById('price-max').value,
+        document.getElementById('sort-select')?.value || 'recent'
+    ]);
+}
+
+function resetVisualPagination() {
+    currentPage = 1;
+    visualPageCursors = [null];
+}
 
 // --- FUNCIÓN PRINCIPAL DE CARGA Y FILTRADO ---
 async function loadAndFilterResults() {
+    const requestGeneration = ++resultsRequestGeneration;
+    const requestPage = currentPage;
+    const requestSignature = resultsRequestSignature();
+    const isCurrentRequest = () => requestGeneration === resultsRequestGeneration
+        && requestPage === currentPage
+        && requestSignature === resultsRequestSignature();
     const params = new URLSearchParams(window.location.search);
     const query = params.get('q')?.toLowerCase() || '';
     const mainCategory = params.get('category') || 'all';
@@ -263,52 +301,98 @@ async function loadAndFilterResults() {
     const selectedCategories = Array.from(document.querySelectorAll('input[name="subcategory"]:checked')).map(cb => cb.value);
     const priceMin = document.getElementById('price-min').value;
     const priceMax = document.getElementById('price-max').value;
+    const visualMode = params.get('visual') === '1';
 
-    const now = new Date().toISOString();
+    let products;
+    let visualTotalCount = 0;
+    let visualHasNext = false;
+    let visualNextCursor = null;
+    if (visualMode) {
+        const canonicalCategories = DEFAULT_CATEGORIES
+            .filter(category => category.parent_id === null)
+            .map(category => category.nombre);
+        const visualCategory = canonicalCategories.includes(params.get('visual_category'))
+            ? params.get('visual_category')
+            : 'all';
+        const searchOptions = {
+            category: mainCategory !== 'all'
+                ? mainCategory
+                : selectedCategories.length
+                    ? 'all'
+                    : visualCategory,
+            location,
+            selectedCategories,
+            priceMin,
+            priceMax,
+            brand: params.get('visual_brand')?.slice(0, 80) || '',
+            model: params.get('visual_model')?.slice(0, 80) || '',
+            type: params.get('visual_type')?.slice(0, 80) || '',
+            confidence: params.get('visual_confidence') || 'baja'
+        };
+        try {
+            const cursor = visualPageCursors[requestPage - 1];
+            if (requestPage > 1 && !cursor) {
+                throw new Error('Falta el cursor de la página de búsqueda visual.');
+            }
+            const page = await fetchVisualPage({
+                supabase,
+                options: searchOptions,
+                cursor,
+                pageSize: RESULTS_PER_PAGE,
+                sortMode: document.getElementById('sort-select')?.value || 'recent',
+                confidence: searchOptions.confidence
+            });
+            if (!isCurrentRequest()) return;
+            products = page.ads;
+            visualTotalCount = page.totalCount;
+            visualHasNext = page.hasNext;
+            visualNextCursor = page.nextCursor;
 
-    let queryBuilder = supabase
-      .from('anuncios')
-      .select(`${COLUMNAS_TARJETA}, imagenes(url_imagen), profiles(nombre_negocio, nombre_completo, url_foto_perfil)`, { count: 'exact' })
-      .eq('activo', true)
-      // Orden simple por fecha - el ordenamiento jerárquico se hace en frontend
-      .order('fecha_publicacion', { ascending: false });
-
-    // Filtros existentes (mantener igual)
-        if (query) queryBuilder = queryBuilder.or(`titulo.ilike.%${query}%,descripcion.ilike.%${query}%,categoria.ilike.%${query}%,provincia.ilike.%${query}%,distrito.ilike.%${query}%`);
-    if (location) queryBuilder = queryBuilder.ilike('ubicacion', `%${location}%`);
-
-    // Category filtering logic
-    if (mainCategory !== 'all') {
-      // Specific category from URL
-      queryBuilder = queryBuilder.eq('categoria', mainCategory);
-      // Additional subcategory filtering if selected
-      if (selectedCategories.length > 0) {
-        queryBuilder = queryBuilder.in('subcategoria', selectedCategories);
-      }
+            if (!products.length && requestPage > 1) {
+                resetVisualPagination();
+                return await loadAndFilterResults();
+            }
+        } catch (error) {
+            if (!isCurrentRequest()) return;
+            console.error('Error al recuperar anuncios para la búsqueda por foto:', error);
+            displayError('Hubo un error al buscar anuncios. Inténtalo de nuevo.');
+            return;
+        }
     } else {
-      // No specific category from URL, use selected categories from filter
-      if (selectedCategories.length > 0) {
-        queryBuilder = queryBuilder.in('categoria', selectedCategories);
-      }
-    }
+        let queryBuilder = supabase
+          .from('anuncios')
+          .select(`${COLUMNAS_TARJETA}, imagenes(url_imagen), profiles(nombre_negocio, nombre_completo, url_foto_perfil)`, { count: 'exact' })
+          .eq('activo', true)
+          .order('fecha_publicacion', { ascending: false });
 
-    if (priceMin) queryBuilder = queryBuilder.gte('precio', priceMin);
-    if (priceMax) queryBuilder = queryBuilder.lte('precio', priceMax);
+        if (query) queryBuilder = queryBuilder.or(`titulo.ilike.%${query}%,descripcion.ilike.%${query}%,categoria.ilike.%${query}%,provincia.ilike.%${query}%,distrito.ilike.%${query}%`);
+        if (location) queryBuilder = queryBuilder.ilike('ubicacion', `%${location}%`);
 
-    // Paginación: Traer todos los resultados relevantes para ordenar correctamente en frontend
-    // Usamos limit(200) para evitar timeout por payload demasiado pesado
-    queryBuilder = queryBuilder.limit(200);
+        if (mainCategory !== 'all') {
+          queryBuilder = queryBuilder.eq('categoria', mainCategory);
+          if (selectedCategories.length > 0) {
+            queryBuilder = queryBuilder.in('subcategoria', selectedCategories);
+          }
+        } else if (selectedCategories.length > 0) {
+          queryBuilder = queryBuilder.in('categoria', selectedCategories);
+        }
 
-    const { data: products, error, count } = await queryBuilder;
+        if (priceMin) queryBuilder = queryBuilder.gte('precio', priceMin);
+        if (priceMax) queryBuilder = queryBuilder.lte('precio', priceMax);
+        queryBuilder = queryBuilder.limit(200);
 
-    if (error) {
-        console.error("Error al obtener los anuncios:", error, "Query:", queryBuilder.url);
-        displayError("Hubo un error al cargar los anuncios.");
-        return;
+        const { data, error } = await queryBuilder;
+        if (!isCurrentRequest()) return;
+        products = data || [];
+        if (error) {
+            console.error("Error al obtener los anuncios:", error, "Query:", queryBuilder.url);
+            displayError("Hubo un error al cargar los anuncios.");
+            return;
+        }
     }
 
     // === ORDENAMIENTO DE JERARQUÍA ANTIBALAS ===
-    products.sort((a, b) => {
+    if (!visualMode) products.sort((a, b) => {
         // Orden NUMÉRICO por plan_priority (desc). Nunca alfabético por featured_plan.
         // Respaldo solo para filas sin plan_priority (anuncios antiguos): se deriva del plan.
         const PRIORIDAD_POR_PLAN = { premium: 4, destacado: 3, top: 3, basico: 2 };
@@ -336,9 +420,9 @@ async function loadAndFilterResults() {
 
     // === ORDENAMIENTO POR DROPDOWN (Fase 2) ===
     const sortMode = document.getElementById('sort-select')?.value || 'recent';
-    if (sortMode === 'price-asc') {
+    if (!visualMode && sortMode === 'price-asc') {
         products.sort((a, b) => (a.precio || 0) - (b.precio || 0));
-    } else if (sortMode === 'price-desc') {
+    } else if (!visualMode && sortMode === 'price-desc') {
         products.sort((a, b) => (b.precio || 0) - (a.precio || 0));
     }
     // 'recent' conserva el orden jerárquico (planes → fecha) ya aplicado arriba
@@ -376,20 +460,30 @@ async function loadAndFilterResults() {
         subcategoriesWithCounts = await Promise.all(countsPromises);
     }
 
+    if (!isCurrentRequest()) return;
+    if (visualMode) {
+        visualPageCursors.length = requestPage + (visualHasNext ? 1 : 0);
+        if (visualHasNext) visualPageCursors[requestPage] = visualNextCursor;
+    }
+
     // === PAGINACIÓN EN FRONTEND ===
     // Calcular paginación basada en los datos ya ordenados
     const itemsPerPage = RESULTS_PER_PAGE;
-    const totalItems = products ? products.length : 0;
+    const totalItems = visualMode ? visualTotalCount : (products ? products.length : 0);
     const totalPages = Math.ceil(totalItems / itemsPerPage);
-    const startIndex = (currentPage - 1) * itemsPerPage;
+    const startIndex = (requestPage - 1) * itemsPerPage;
     const endIndex = startIndex + itemsPerPage;
-    const paginatedProducts = products ? products.slice(startIndex, endIndex) : [];
+    const paginatedProducts = visualMode
+        ? products
+        : products ? products.slice(startIndex, endIndex) : [];
 
     // Renderizar los productos paginados
     displayFilteredProducts(paginatedProducts);
     displaySubcategoryFilters(subcategoriesWithCounts);
     updateSummary(query, mainCategory, totalItems);
-    displayPaginationControls(totalItems, totalPages); // Mostrar controles de paginación
+    if (visualMode) updateVisualSummary(products, params, totalItems);
+    if (visualMode) displayVisualPaginationControls(totalItems, visualHasNext);
+    else displayPaginationControls(totalItems, totalPages);
 }
 
 // --- FUNCIONES DE RENDERIZADO ---
@@ -397,6 +491,9 @@ function displaySubcategoryFilters(subcategoriesWithCounts) {
     const container = document.getElementById('subcategory-filter-container');
     const labelEl = document.getElementById('category-filter-label');
     if (!container) return;
+    const selected = new Set(
+        Array.from(container.querySelectorAll('input[name="subcategory"]:checked')).map(cb => cb.value)
+    );
 
     if (!subcategoriesWithCounts || subcategoriesWithCounts.length === 0) {
         container.innerHTML = "<p>No hay categorías disponibles.</p>";
@@ -425,6 +522,9 @@ function displaySubcategoryFilters(subcategoriesWithCounts) {
             ${esc(item.nombre)} <span class="cat-count">(${esc(item.count)})</span>
         </label>
     `).join('');
+    container.querySelectorAll('input[name="subcategory"]').forEach(cb => {
+        cb.checked = selected.has(cb.value);
+    });
     }
 
 function displayFilteredProducts(ads) {
@@ -438,7 +538,7 @@ function displayFilteredProducts(ads) {
 
     if (!ads || ads.length === 0) {
         summary.innerHTML = `<p><strong>0 anuncios encontrados.</strong> Prueba con otros filtros.</p>`;
-        container.innerHTML = '';
+        renderResultCards(container, '', []);
         return;
     }
 
@@ -831,7 +931,7 @@ function displayFilteredProducts(ads) {
         // — mismo HTML que el perfil del vendedor y la sección "Más anuncios" del detalle.
         return tarjetaAnuncioHTML(ad);
     }).join('');
-    container.innerHTML = adsHTML;
+        renderResultCards(container, adsHTML, ads);
     observarImpresiones(container, 'busqueda');
 
     // ✅ FIJAR: Destruir Swipers previos y guardar referencias
@@ -949,6 +1049,45 @@ function contactar(adId, contactPhone) {
     }
 }
 
+function translateResults(text) {
+    return window.mcI18n && typeof window.mcI18n.t === 'function'
+        ? window.mcI18n.t(text)
+        : text;
+}
+
+function updateVisualSummary(products, params, totalCount) {
+    const summary = document.getElementById('results-summary');
+    const container = document.getElementById('results-container');
+    if (!summary || !container) return;
+
+    const brand = params.get('visual_brand') || '';
+    const model = params.get('visual_model') || '';
+    const type = params.get('visual_type') || '';
+    const identity = [brand, model].filter(Boolean).join(' ') || type || 'el objeto';
+    const exactCount = products.filter(ad => ad._visualMatch === 'exact').length;
+    const candidateCount = products.filter(ad => ad._visualMatch === 'candidate').length;
+    const relatedCount = products.length - exactCount - candidateCount;
+    let headingText;
+
+    if (exactCount) {
+        headingText = 'Anuncios con datos que coinciden con ' + identity;
+    } else if (candidateCount) {
+        headingText = 'Posible identificación: ' + identity;
+    } else if (relatedCount) {
+        headingText = 'Sin coincidencias exactas. Opciones relacionadas';
+    } else {
+        summary.textContent = translateResults(`No encontramos coincidencias para ${identity}. Prueba otra foto o edita la búsqueda.`);
+        return;
+    }
+
+    summary.textContent = translateResults(`Mostrados ${products.length} de ${totalCount} anuncios.`);
+    const heading = document.createElement('h2');
+    heading.textContent = translateResults(headingText);
+    heading.style.gridColumn = '1 / -1';
+    heading.className = 'visual-results-heading';
+    container.prepend(heading);
+}
+
 function updateSummary(query, category, count) {
     const summaryElement = document.getElementById('results-summary');
     if (!summaryElement) return;
@@ -1012,6 +1151,41 @@ function displayPaginationControls(totalCount, totalPagesParam) {
     paginationContainer.appendChild(nextButton);
 }
 
+function displayVisualPaginationControls(totalCount, hasNext) {
+    const paginationContainer = document.getElementById('pagination-controls');
+    if (!paginationContainer) return;
+    paginationContainer.innerHTML = '';
+    if (totalCount <= RESULTS_PER_PAGE && currentPage === 1) return;
+
+    const previousButton = document.createElement('button');
+    previousButton.textContent = 'Anterior';
+    previousButton.disabled = currentPage === 1;
+    previousButton.addEventListener('click', () => {
+        if (currentPage <= 1) return;
+        currentPage--;
+        loadAndFilterResults();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    paginationContainer.appendChild(previousButton);
+
+    const pageLabel = document.createElement('span');
+    pageLabel.textContent = translateResults(`Página ${currentPage} · ${totalCount} anuncios`);
+    pageLabel.setAttribute('aria-live', 'polite');
+    paginationContainer.appendChild(pageLabel);
+
+    const nextButton = document.createElement('button');
+    nextButton.textContent = 'Siguiente';
+    nextButton.disabled = !hasNext;
+    nextButton.addEventListener('click', () => {
+        const nextCursor = visualPageCursors[currentPage];
+        if (!hasNext || !nextCursor) return;
+        currentPage++;
+        loadAndFilterResults();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    paginationContainer.appendChild(nextButton);
+}
+
 // --- INICIALIZACIÓN Y EVENT LISTENERS ---
 document.addEventListener('DOMContentLoaded', async () => {
     // Inicializar carrusel del hero de categoría
@@ -1029,7 +1203,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const applyBtn = document.getElementById('apply-filters-btn');
     if (applyBtn) {
         applyBtn.addEventListener('click', () => {
-            currentPage = 1; // Resetear a la primera página al aplicar filtros
+            resetVisualPagination();
             loadAndFilterResults();
         });
     }
@@ -1041,7 +1215,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Limpiar campos de precio
         document.getElementById('price-min').value = '';
         document.getElementById('price-max').value = '';
-        currentPage = 1;
+        resetVisualPagination();
         loadAndFilterResults();
     });
 });
@@ -1049,7 +1223,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 const sortSelectEl = document.getElementById('sort-select');
 if (sortSelectEl) {
     sortSelectEl.addEventListener('change', () => {
-        currentPage = 1;
+        resetVisualPagination();
         loadAndFilterResults();
     });
 }

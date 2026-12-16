@@ -1,6 +1,7 @@
 // home-search.js - VERSIÓN CON FILTRADO EN TIEMPO REAL
 
 import { supabase } from './supabase-client.js';
+import { appendVisualSearchParams } from './visual-search-utils.js';
 
 export async function loadSearchCategories() {
   const categorySelect = document.getElementById('categorySelect');
@@ -300,15 +301,16 @@ function updateSwipersAfterFilter() {
 window.clearAllFilters = clearAllFilters;
 
 function performSearch() {
-  const searchTerm = document.getElementById('mainSearchInput').value.trim();
-  const category = document.getElementById('categorySelect').value;
-  const location = document.getElementById('locationInput').value.trim();
+  const searchTerm = document.getElementById('mainSearchInput')?.value.trim() || '';
+  const category = document.getElementById('categorySelect')?.value || 'all';
+  const location = document.getElementById('locationInput')?.value.trim() || '';
 
   // Siempre ir a la página de resultados cuando se hace click en Buscar
   const queryParams = new URLSearchParams();
   if (searchTerm) queryParams.set('q', searchTerm);
   if (category && category !== 'all') queryParams.set('category', category);
   if (location) queryParams.set('location', location);
+  appendVisualSearchParams(queryParams, searchTerm, window.mcVisualSearch);
   
   // Redirigir a resultados.html con los parámetros de búsqueda
   window.location.href = `resultados.html?${queryParams.toString()}`;

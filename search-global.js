@@ -1,6 +1,15 @@
 // search-global.js — Buscador global (navbar inyectado dinámicamente)
 import { supabase } from './supabase-client.js';
 import { esc } from './utilidades-ui.js';
+import { appendVisualSearchParams } from './visual-search-utils.js';
+
+function navigateToSearch(input) {
+    const query = input.value.trim();
+    const params = new URLSearchParams();
+    if (query) params.set('q', query);
+    appendVisualSearchParams(params, query, window.mcVisualSearch);
+    window.location.href = `resultados.html?${params.toString()}`;
+}
 
 function bind(input, box) {
     if (!input || !box || input.dataset.bound) return;
@@ -41,12 +50,10 @@ function bind(input, box) {
         }, 300);
     });
     input.addEventListener('keydown', e => {
-        if (e.key === 'Enter') window.location.href = input.value.trim() ? 'resultados.html?q=' + encodeURIComponent(input.value.trim()) : 'resultados.html';
+        if (e.key === 'Enter') navigateToSearch(input);
     });
     const btn = input.closest('.nav-search')?.querySelector('.btn-search-hero');
-    if (btn) btn.addEventListener('click', () => {
-        window.location.href = input.value.trim() ? 'resultados.html?q=' + encodeURIComponent(input.value.trim()) : 'resultados.html';
-    });
+    if (btn) btn.addEventListener('click', () => navigateToSearch(input));
     document.addEventListener('click', e => {
         if (!input.contains(e.target) && !box.contains(e.target)) box.classList.remove('open');
     });

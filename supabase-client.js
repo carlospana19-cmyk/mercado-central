@@ -32,6 +32,7 @@ try {
 // Hacer disponible globalmente para debugging
 if (typeof window !== 'undefined') {
     window.supabase = supabase;
+    window.dispatchEvent(new CustomEvent('mc:supabase-ready'));
 }
 
 export { supabase };

@@ -3,11 +3,10 @@
 // ------------------------------------------------------------
 //  Agrega el ícono de cámara al buscador del inicio. El usuario
 //  sube o toma una foto, una Edge Function de Supabase la analiza
-//  con OpenAI (gpt-4o-mini) y el resultado rellena el buscador
-//  y dispara la búsqueda normal del sitio (#searchButton).
+//  con OpenAI (gpt-4o-mini) y prepara un resumen editable en el buscador.
+//  Al confirmar, la búsqueda usa identidad y atributos del catálogo.
 //
-//  NO toca main.js: reutiliza los IDs que ya existen
-//  (#mainSearchInput, #categorySelect, #searchButton).
+//  NO toca main.js: reutiliza el buscador de navegación (#mainSearchInput).
 //
 //  INSTALACIÓN:
 //  1) Edita SUPABASE_URL y SUPABASE_ANON_KEY (Paso 3 del LEEME).
@@ -24,13 +23,21 @@
   var SUPABASE_ANON_KEY = "sb_publishable_IhsU4XOQCR8R83oZEXhVAA_W_8v6Fik";                 // <-- EDITA ESTO (clave pública, es seguro)
   /* ----------------------------------------------------------- */
 
-  var FN_URL = SUPABASE_URL.replace(/\/$/, "") + "/functions/v1/busqueda-visual";
-  var LIMITE_DIARIO = 15;   // búsquedas por dispositivo al día (freno anti-abuso)
+  // Endpoint web con sesión y cuota. Flutter conserva busqueda-visual.
+  var FN_URL = SUPABASE_URL.replace(/\/$/, "") + "/functions/v1/busqueda-visual-v2";
   var MAX_LADO_PX = 1024;   // la foto se reduce antes de enviarla
+  var MAX_BYTES_IMAGEN = 15 * 1024 * 1024;
+  var TIMEOUT_MS = 25000;
   var CALIDAD_JPEG = 0.8;
 
   /* ------------------- utilidades ------------------- */
   function $(id) { return document.getElementById(id); }
+
+  function traducir(texto) {
+    return window.mcI18n && typeof window.mcI18n.t === "function"
+      ? window.mcI18n.t(texto)
+      : texto;
+  }
 
   function esperarElemento(id, maxMs) {
     return new Promise(function (resolve) {
@@ -44,34 +51,12 @@
     });
   }
 
-  function normalizar(txt) {
-    return String(txt || "").toLowerCase()
-      .normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-  }
-
-  /* -------- límite diario por dispositivo (localStorage) -------- */
-  function hoy() { return new Date().toISOString().slice(0, 10); }
-
-  function puedeBuscar() {
-    try {
-      if (localStorage.getItem("mc_bv_dia") !== hoy()) return true;
-      return (parseInt(localStorage.getItem("mc_bv_n") || "0", 10) || 0) < LIMITE_DIARIO;
-    } catch (e) { return true; }
-  }
-
-  function contarBusqueda() {
-    try {
-      var esHoy = localStorage.getItem("mc_bv_dia") === hoy();
-      var n = (esHoy ? (parseInt(localStorage.getItem("mc_bv_n") || "0", 10) || 0) : 0) + 1;
-      localStorage.setItem("mc_bv_dia", hoy());
-      localStorage.setItem("mc_bv_n", String(n));
-    } catch (e) { /* sin localStorage no bloqueamos */ }
-  }
-
   /* ------------------- avisos en pantalla ------------------- */
   function toast(msg, tipo) {
     var t = document.createElement("div");
     t.textContent = msg;
+    t.setAttribute("role", tipo === "error" ? "alert" : "status");
+    t.setAttribute("aria-live", tipo === "error" ? "assertive" : "polite");
     t.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);" +
       "background:" + (tipo === "error" ? "#c0392b" : "#222") + ";color:#fff;padding:10px 18px;" +
       "border-radius:24px;font-size:14px;z-index:99999;box-shadow:0 4px 14px rgba(0,0,0,.25);" +
@@ -80,12 +65,97 @@
     setTimeout(function () { t.remove(); }, 4200);
   }
 
-  function overlay(mostrar) {
+  function mostrarInvitacionLogin() {
+    var t = document.createElement("div");
+    t.setAttribute("role", "status");
+    t.setAttribute("aria-live", "polite");
+    t.style.cssText = "position:fixed;left:50%;bottom:24px;transform:translateX(-50%);" +
+      "background:#222;color:#fff;padding:12px 18px;border-radius:16px;font-size:14px;" +
+      "z-index:99999;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:90vw;" +
+      "text-align:center;font-family:inherit;";
+    t.appendChild(document.createTextNode(traducir("Inicia sesión para buscar con una foto.") + " "));
+    var enlace = document.createElement("a");
+    enlace.href = "login.html";
+    enlace.textContent = traducir("Iniciar sesión");
+    enlace.style.cssText = "color:#fff;font-weight:700;text-decoration:underline;";
+    t.appendChild(enlace);
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 7000);
+  }
+
+  function leerSesion(signal) {
+    if (signal.aborted) {
+      return Promise.reject(new Error("VISUAL_SEARCH_ABORTED"));
+    }
+    var cliente = window.supabase;
+    if (!cliente || !cliente.auth || typeof cliente.auth.getSession !== "function") {
+      var pendiente = new Error("La sesión todavía se está inicializando.");
+      pendiente.code = "SESSION_NOT_READY";
+      return Promise.reject(pendiente);
+    }
+    return new Promise(function (resolve, reject) {
+      var terminado = false;
+      function finalizar(callback, resultado) {
+        if (terminado) return;
+        terminado = true;
+        signal.removeEventListener("abort", cancelar);
+        callback(resultado);
+      }
+      function cancelar() {
+        var error = new Error("Búsqueda por foto cancelada.");
+        error.code = "VISUAL_SEARCH_ABORTED";
+        finalizar(reject, error);
+      }
+
+      signal.addEventListener("abort", cancelar, { once: true });
+      if (signal.aborted) {
+        cancelar();
+        return;
+      }
+
+      Promise.resolve()
+        .then(function () {
+          if (signal.aborted) throw new Error("VISUAL_SEARCH_ABORTED");
+          return cliente.auth.getSession();
+        })
+        .then(function (resultado) {
+          if (signal.aborted) return;
+          if (resultado.error) {
+            var error = new Error("No se pudo comprobar la sesión. Intenta de nuevo.");
+            error.code = "SESSION_ERROR";
+            finalizar(reject, error);
+            return;
+          }
+          var token = resultado.data && resultado.data.session
+            ? resultado.data.session.access_token
+            : "";
+          finalizar(resolve, typeof token === "string" ? token : "");
+        })
+        .catch(function () {
+          if (signal.aborted) return;
+          var error = new Error("No se pudo comprobar la sesión. Intenta de nuevo.");
+          error.code = "SESSION_ERROR";
+          finalizar(reject, error);
+        });
+    });
+  }
+
+  function overlay(mostrar, onCancel) {
     var existente = $("bv-overlay");
-    if (!mostrar) { if (existente) existente.remove(); return; }
+    if (!mostrar) {
+      if (existente) existente.remove();
+      var focoAnterior = overlay.focoAnterior;
+      overlay.focoAnterior = null;
+      if (focoAnterior && document.contains(focoAnterior)) focoAnterior.focus();
+      return;
+    }
     if (existente) return;
+    overlay.focoAnterior = document.activeElement;
     var o = document.createElement("div");
     o.id = "bv-overlay";
+    o.setAttribute("role", "dialog");
+    o.setAttribute("aria-modal", "true");
+    o.setAttribute("aria-label", "Analizando tu foto");
     o.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:99998;" +
       "display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;" +
       "color:#fff;font-size:16px;font-family:inherit;";
@@ -93,69 +163,133 @@
       '<div style="width:46px;height:46px;border:4px solid rgba(255,255,255,.3);' +
       'border-top-color:#fff;border-radius:50%;animation:bv_giro 1s linear infinite"></div>' +
       '<div>Analizando tu foto\u2026</div>' +
+      '<button type="button" id="bv-cancelar" style="padding:8px 16px;border:1px solid #fff;' +
+      'border-radius:18px;background:transparent;color:#fff;cursor:pointer;font:inherit">Cancelar</button>' +
       "<style>@keyframes bv_giro{to{transform:rotate(360deg)}}</style>";
     document.body.appendChild(o);
+    var cancelar = o.querySelector("#bv-cancelar");
+    cancelar.addEventListener("click", onCancel);
+    o.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCancel();
+      } else if (event.key === "Tab") {
+        event.preventDefault();
+        cancelar.focus();
+      }
+    });
+    cancelar.focus();
+  }
+  overlay.focoAnterior = null;
+
+  function mostrarConfirmacion(input, mensaje) {
+    var existente = $("bv-confirmacion");
+    if (existente) existente.remove();
+    var sugerencias = $("search-suggest");
+    if (sugerencias) sugerencias.classList.remove("open");
+    var host = input.closest(".nav-search") || input.parentElement;
+    if (!host) return;
+
+    var estado = document.createElement("div");
+    estado.id = "bv-confirmacion";
+    estado.setAttribute("role", "status");
+    estado.setAttribute("aria-live", "polite");
+    estado.setAttribute("aria-atomic", "true");
+    estado.textContent = mensaje;
+    estado.style.cssText = "position:absolute;top:calc(100% + 8px);left:0;right:0;" +
+      "z-index:2001;background:#fff;border:1px solid #d8e0e8;border-radius:12px;" +
+      "box-shadow:0 4px 14px rgba(0,0,0,.14);padding:12px 14px;color:#263238;" +
+      "font-size:13px;line-height:1.45;";
+    host.appendChild(estado);
   }
 
   /* ---------- imagen del usuario -> data URL comprimida ---------- */
-  function comprimir(file) {
+  function comprimir(file, signal) {
     return new Promise(function (resolve, reject) {
+      if (signal.aborted) {
+        reject(new Error("Búsqueda por foto cancelada."));
+        return;
+      }
       if (!/^image\//.test(file.type)) {
         return reject(new Error("Ese archivo no es una imagen."));
       }
+      if (file.size > MAX_BYTES_IMAGEN) {
+        return reject(new Error("La imagen es muy grande. Elige una de hasta 15 MB."));
+      }
       var url = URL.createObjectURL(file);
       var img = new Image();
+      var terminado = false;
+      function finalizar(callback, resultado) {
+        if (terminado) return;
+        terminado = true;
+        signal.removeEventListener("abort", cancelar);
+        URL.revokeObjectURL(url);
+        callback(resultado);
+      }
+      function cancelar() {
+        finalizar(reject, new Error("Búsqueda por foto cancelada."));
+      }
+      signal.addEventListener("abort", cancelar, { once: true });
+      if (signal.aborted) {
+        cancelar();
+        return;
+      }
       img.onload = function () {
+        if (signal.aborted) return;
+        if (!img.naturalWidth || !img.naturalHeight) {
+          return finalizar(reject, new Error("No pude leer la imagen. Prueba con otra."));
+        }
         var escala = Math.min(1, MAX_LADO_PX / Math.max(img.width, img.height));
         var c = document.createElement("canvas");
         c.width = Math.max(1, Math.round(img.width * escala));
         c.height = Math.max(1, Math.round(img.height * escala));
-        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(url);
-        resolve(c.toDataURL("image/jpeg", CALIDAD_JPEG));
+        var contexto = c.getContext("2d");
+        if (!contexto) {
+          return finalizar(reject, new Error("No pude preparar la imagen. Prueba con otra."));
+        }
+        try {
+          contexto.drawImage(img, 0, 0, c.width, c.height);
+          finalizar(resolve, c.toDataURL("image/jpeg", CALIDAD_JPEG));
+        } catch (_e) {
+          finalizar(reject, new Error("No pude preparar la imagen. Prueba con otra."));
+        }
       };
       img.onerror = function () {
-        URL.revokeObjectURL(url);
-        reject(new Error("No pude leer la imagen. Prueba con otra."));
+        finalizar(reject, new Error("No pude leer la imagen. Prueba con otra."));
       };
       img.src = url;
     });
   }
 
   /* ------------- llamada a la Edge Function de Supabase ------------- */
-  function analizarFoto(dataUrl) {
-    // Leemos las categorías reales del <select> del sitio para que la
-    // IA elija siempre una que exista (funciona aunque cambien categorías).
-    var categorias = [];
-    var select = $("categorySelect");
-    if (select) {
-      for (var i = 0; i < select.options.length; i++) {
-        var t = (window.mcI18n ? window.mcI18n.optText(select.options[i]) : select.options[i].text).trim();
-        if (t && t.indexOf("Todas") !== 0) categorias.push(t);
-      }
-    }
-
+  function analizarFoto(dataUrl, signal, accessToken) {
+    if (signal.aborted) return Promise.reject(new Error("Búsqueda por foto cancelada."));
     var cabeceras = { "Content-Type": "application/json" };
     if (SUPABASE_ANON_KEY && SUPABASE_ANON_KEY.indexOf("TU_") !== 0) {
       cabeceras.apikey = SUPABASE_ANON_KEY;
-      cabeceras.Authorization = "Bearer " + SUPABASE_ANON_KEY;
     }
+    cabeceras.Authorization = "Bearer " + accessToken;
 
     return fetch(FN_URL, {
       method: "POST",
       headers: cabeceras,
-      body: JSON.stringify({ imagen: dataUrl, categorias: categorias })
+      body: JSON.stringify({ imagen: dataUrl }),
+      signal: signal
     })
       .then(function (r) {
         return r.json().catch(function () {
           throw new Error("Respuesta inválida del servidor. Revisa la Edge Function.");
+        }).then(function (data) {
+          if (r.status === 401) {
+            var error = new Error((data && data.error) || "Inicia sesión para buscar con una foto.");
+            error.status = 401;
+            throw error;
+          }
+          if (!r.ok || !data || !data.ok) {
+            throw new Error((data && data.error) || "No se pudo analizar la foto.");
+          }
+          return data;
         });
-      })
-      .then(function (data) {
-        if (!data || !data.ok) {
-          throw new Error((data && data.error) || "No se pudo analizar la foto.");
-        }
-        return data;
       });
   }
 
@@ -163,60 +297,106 @@
   function aplicarResultado(res) {
     var input = $("mainSearchInput");
     if (!input) return;
+    var confianzaValida = ["alta", "media", "baja"].indexOf(res.nivel_confianza) !== -1;
+    var nivelConfianza = confianzaValida ? res.nivel_confianza : "baja";
 
-    input.value = res.texto_busqueda;
+    input.value = res.texto_busqueda || res.tipo_producto || "";
 
-    // Si la categoría que dijo la IA existe en el <select>, la seleccionamos.
-    if (res.categoria) {
-      var select = $("categorySelect");
-      if (select) {
-        var objetivo = normalizar(res.categoria);
-        for (var i = 0; i < select.options.length; i++) {
-          if (normalizar(window.mcI18n ? window.mcI18n.optText(select.options[i]) : select.options[i].text) === objetivo) {
-            select.value = select.options[i].value;
-            break;
-          }
-        }
-      }
-    }
+    window.mcVisualSearch = {
+      texto_busqueda: input.value,
+      tipo_producto: res.tipo_producto || res.texto_busqueda || "",
+      marca: res.marca || "",
+      modelo: res.modelo || "",
+      categoria: res.categoria || "",
+      nivel_confianza: nivelConfianza
+    };
 
-    // Disparamos la búsqueda normal del sitio con el botón que ya existe.
-    var btn = $("searchButton");
-    if (btn) {
-      btn.click();
-    } else {
-      // Fallback: navegamos a resultados con el formato EXACTO que produce
-      // hoy search-global.js (encodeURIComponent para espacios y acentos).
-      var destino = "resultados.html?q=" + encodeURIComponent(String(res.texto_busqueda || ""));
-      var catFinal = "";
-      if (res.categoria) {
-        var selBv = $("categorySelect");
-        if (selBv) {
-          var objetivoBv = normalizar(res.categoria);
-          for (var j = 0; j < selBv.options.length; j++) {
-            if (normalizar(window.mcI18n ? window.mcI18n.optText(selBv.options[j]) : selBv.options[j].text) === objetivoBv) {
-              catFinal = selBv.options[j].value || selBv.options[j].text;
-              break;
-            }
-          }
-        }
-      }
-      if (catFinal) destino += "&category=" + encodeURIComponent(catFinal);
-      window.location.href = destino;
-      return;
-    }
-
-    toast('Buscando: \u00ab' + res.texto_busqueda + '\u00bb — puedes editar el texto');
+    var identificacion = [res.marca, res.modelo].filter(Boolean).join(" ");
+    if (!identificacion) identificacion = res.tipo_producto || "producto";
+    var prefijo = nivelConfianza === "baja" ? "Posible identificación" : "Identifiqué";
+    mostrarConfirmacion(
+      input,
+      prefijo + ': ' + identificacion + '. Revisa o edita el texto y pulsa Buscar; no necesitas escribir si está bien.'
+    );
   }
 
   /* ------------- cámara dentro del buscador ------------- */
   function inyectarBoton(input) {
     var campo = input.closest(".search-field") || input.parentElement;
     if (!campo || $("btn-camara-bv")) return;
+    var estadoSesion = "uninitialized";
+    var clienteAuth = null;
+    var suscripcionAuth = null;
+    var generacionAuth = 0;
+    var revisionSesion = 0;
+
+    function aplicarSesion(session) {
+      revisionSesion++;
+      estadoSesion = session && typeof session.access_token === "string" &&
+        session.access_token.length > 0
+        ? "authenticated"
+        : "guest";
+    }
+
+    function enlazarClienteAuth() {
+      var cliente = window.supabase;
+      if (!cliente || !cliente.auth || typeof cliente.auth.getSession !== "function") {
+        if (!clienteAuth) estadoSesion = "uninitialized";
+        return false;
+      }
+      if (cliente === clienteAuth) return true;
+
+      if (suscripcionAuth && typeof suscripcionAuth.unsubscribe === "function") {
+        suscripcionAuth.unsubscribe();
+      }
+      clienteAuth = cliente;
+      estadoSesion = "checking";
+      revisionSesion = 0;
+      var estaGeneracion = ++generacionAuth;
+      var revisionInicial = revisionSesion;
+
+      if (typeof cliente.auth.onAuthStateChange === "function") {
+        try {
+          var registro = cliente.auth.onAuthStateChange(function (_event, session) {
+            if (clienteAuth === cliente && generacionAuth === estaGeneracion) {
+              aplicarSesion(session);
+            }
+          });
+          suscripcionAuth = registro && registro.data && registro.data.subscription;
+        } catch (_error) {
+          estadoSesion = "error";
+        }
+      }
+
+      Promise.resolve()
+        .then(function () { return cliente.auth.getSession(); })
+        .then(function (resultado) {
+          if (clienteAuth !== cliente || generacionAuth !== estaGeneracion) return;
+          if (revisionSesion !== revisionInicial) return;
+          if (resultado.error) {
+            estadoSesion = "error";
+            return;
+          }
+          aplicarSesion(resultado.data && resultado.data.session);
+        })
+        .catch(function () {
+          if (clienteAuth === cliente && generacionAuth === estaGeneracion) {
+            estadoSesion = "error";
+          }
+        });
+      return true;
+    }
+
+    enlazarClienteAuth();
+    window.addEventListener("mc:supabase-ready", enlazarClienteAuth);
+    input.addEventListener("input", function () {
+      var confirmacion = $("bv-confirmacion");
+      if (confirmacion) confirmacion.remove();
+    });
 
     // Espacio para el ícono a la derecha del campo de texto.
     if (getComputedStyle(campo).position === "static") campo.style.position = "relative";
-    input.style.paddingRight = "42px";
+    input.style.paddingRight = "54px";
 
     var btn = document.createElement("button");
     btn.type = "button";
@@ -225,11 +405,29 @@
     btn.setAttribute("aria-label", "Buscar con una foto");
     btn.innerHTML = '<i class="fas fa-camera" aria-hidden="true"></i>';
     btn.style.cssText = "position:absolute;right:12px;top:50%;transform:translateY(-50%);" +
-      "width:30px;height:30px;border:none;background:transparent;color:#8a8a8a;cursor:pointer;" +
-      "font-size:16px;padding:0;line-height:30px;z-index:5;";
+      "width:44px;height:44px;border:none;background:transparent;color:#8a8a8a;cursor:pointer;" +
+      "font-size:18px;padding:0;line-height:44px;z-index:5;";
     btn.addEventListener("mouseenter", function () { btn.style.color = "#222"; });
     btn.addEventListener("mouseleave", function () { btn.style.color = "#8a8a8a"; });
     btn.addEventListener("click", function () {
+      if (btn.disabled) return;
+      enlazarClienteAuth();
+      if (estadoSesion === "uninitialized") {
+        toast(traducir("La sesión todavía se está inicializando. Intenta de nuevo."), "info");
+        return;
+      }
+      if (estadoSesion === "checking") {
+        toast(traducir("Comprobando tu sesión. Intenta de nuevo en un momento."), "info");
+        return;
+      }
+      if (estadoSesion === "guest") {
+        mostrarInvitacionLogin();
+        return;
+      }
+      if (estadoSesion === "error") {
+        toast(traducir("No se pudo comprobar la sesión. Intenta de nuevo."), "error");
+        return;
+      }
       var f = $("bv-file");
       if (f) f.click();
     });
@@ -245,24 +443,65 @@
       file.value = "";
       if (!f) return;
 
-      if (!puedeBuscar()) {
-        toast("Límite diario de búsqueda por foto alcanzado. Vuelve mañana.", "error");
-        return;
-      }
+      if (btn.disabled) return;
 
-      comprimir(f)
+      var controlador = new AbortController();
+      var motivoCancelacion = "";
+      var temporizador;
+      btn.disabled = true;
+      overlay(true, function () {
+        motivoCancelacion = "cancelled";
+        controlador.abort();
+        overlay(false);
+      });
+      temporizador = setTimeout(function () {
+        motivoCancelacion = "timeout";
+        controlador.abort();
+      }, TIMEOUT_MS);
+      comprimir(f, controlador.signal)
         .then(function (dataUrl) {
-          overlay(true);
-          return analizarFoto(dataUrl);
+          return leerSesion(controlador.signal).then(function (accessToken) {
+            if (!accessToken) {
+              estadoSesion = "guest";
+              mostrarInvitacionLogin();
+              throw new Error("VISUAL_SEARCH_AUTH_REQUIRED");
+            }
+            estadoSesion = "authenticated";
+            return analizarFoto(dataUrl, controlador.signal, accessToken);
+          });
         })
         .then(function (res) {
+          clearTimeout(temporizador);
           overlay(false);
-          contarBusqueda();
           aplicarResultado(res);
         })
         .catch(function (err) {
+          clearTimeout(temporizador);
           overlay(false);
-          toast(err.message || "No se pudo analizar la foto.", "error");
+          if (motivoCancelacion === "cancelled") {
+            toast("Búsqueda por foto cancelada.", "info");
+          } else if (motivoCancelacion === "timeout") {
+            toast(traducir("El análisis tardó demasiado. Intenta de nuevo."), "error");
+          } else if (err.status === 401) {
+            estadoSesion = "guest";
+            mostrarInvitacionLogin();
+          } else if (err.code === "SESSION_NOT_READY") {
+            estadoSesion = "uninitialized";
+            toast(traducir("La sesión todavía se está inicializando. Intenta de nuevo."), "info");
+          } else if (err.code === "SESSION_ERROR") {
+            estadoSesion = "error";
+            toast(traducir("No se pudo comprobar la sesión. Intenta de nuevo."), "error");
+          } else if (err.code === "VISUAL_SEARCH_ABORTED") {
+            if (motivoCancelacion !== "cancelled" && motivoCancelacion !== "timeout") {
+              toast(traducir("Búsqueda por foto cancelada."), "info");
+            }
+          } else if (err.message !== "VISUAL_SEARCH_AUTH_REQUIRED") {
+            toast(traducir(err.message || "No se pudo analizar la foto."), "error");
+          }
+        })
+        .finally(function () {
+          btn.disabled = false;
+          if (document.activeElement === document.body) btn.focus();
         });
     });
 
