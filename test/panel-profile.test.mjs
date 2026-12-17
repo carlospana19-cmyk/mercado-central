@@ -21,7 +21,8 @@ async function startPanel(user) {
         loadLocationOptions:async()=>calls.push('locations'),
         loadUserProfile:async()=>calls.push('profile'),
         loadUserAds:async()=>calls.push('ads'),
-        initializeEventListeners:()=>calls.push('listeners')
+        initializeEventListeners:()=>calls.push('listeners'),
+        initMessagesSection:async user=>calls.push('messages:'+user.id)
     }
     vm.runInNewContext('let currentUserId;\n'+init,context)
     await ready()
@@ -33,5 +34,5 @@ test('panel desvía al visitante antes de consultar el perfil',async()=>{
 })
 test('panel activa el formulario una vez que termina la inicialización de cuenta',async()=>{
     const result = await startPanel({id:'test-user'})
-    assert.deepEqual(result.calls,['locations','profile','ads','listeners','inert','loading'])
+    assert.deepEqual(result.calls,['locations','profile','ads','listeners','inert','loading','messages:test-user'])
 })

@@ -45,7 +45,6 @@ export default class Document extends NextDocument {
     {edit && <script src={"https://maps.googleapis.com/maps/api/js?key=AIzaSyBijfhc6uDfEfzAreBjH_tJpYpc1yDvFas&libraries=places"} defer />}
     {panel ? <>
       <script type="module" src="/panel-unificado-logic.js" />
-      <script type="module" src="/messages-logic.js" />
     </> : <script type="module" src="main.js" defer />}
     {publish && <>
       <script type="module" src="/publish-logic.js" />

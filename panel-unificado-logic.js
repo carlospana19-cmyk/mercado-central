@@ -1,3 +1,4 @@
+import { initMessagesSection } from './messages-logic.js';
 import { supabase } from './supabase-client.js';
 import { districtsByProvince } from './config-locations.js';
 import {
@@ -34,6 +35,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initializeEventListeners();
     document.querySelector('.panel-unificado-container')?.removeAttribute('inert');
     document.getElementById('panel-loading')?.remove();
+    await initMessagesSection(user);
     
 });
 
