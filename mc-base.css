@@ -303,7 +303,7 @@ body{padding-top:76px!important}
 .community-details i,.property-attributes i,.card-attributes i,
 .property-specs i{display:none!important}
 
-/* ============ NAVBAR MÓVIL: UNA FILA + LUPA ============ */
+/* ============ NAVBAR MÓVIL: BUSCADOR VISIBLE ============ */
 .buttons-nav .nav-search-toggle,.nav-search-close{display:none}
 
 /* ============ NAVBAR: MENÚ HAMBURGUESA (drawer) ============ */
@@ -316,7 +316,7 @@ body{padding-top:76px!important}
 .buttons-nav #btn-logout{order:3}
 .buttons-nav #btn-login{order:4}
 
-/* Móvil (<768px): logo | lupa + publicar (+) + hamburguesa. Perfil, cerrar sesión e
+/* Móvil (<768px): logo | publicar (+) + hamburguesa y buscador debajo. Perfil, cerrar sesión e
    iniciar sesión viven dentro del drawer. */
 @media(max-width:767px){
   .navbar-moderno{flex-wrap:nowrap!important;gap:8px;padding:6px 12px!important;
@@ -366,18 +366,18 @@ body{padding-top:76px!important}
 @media(max-width:560px){.logo-text{display:none!important}}
 
 @media(max-width:767px){
-  .buttons-nav .nav-search-toggle{display:inline-flex;background:var(--accion-50);color:var(--accion-600)}
-  body{padding-top:56px!important}
-
-  .navbar-moderno .nav-search{display:none!important}
-  .navbar-moderno.search-open .nav-search{display:flex!important;position:absolute;inset:0;z-index:2;width:auto;max-width:none;height:auto!important;margin:0!important;padding:0 10px!important;gap:6px;align-items:center;border:none!important;border-radius:0!important;background:#fff!important}
-  .navbar-moderno.search-open .nav-search .search-field{flex:1 1 auto;width:100%;min-width:0;height:38px}
-  .navbar-moderno.search-open .nav-search input{width:100%;min-width:0;box-sizing:border-box;height:38px!important;border:1.5px solid var(--ink-300)!important;border-radius:19px!important;padding:0 12px!important;font-size:16px!important;background:#fff!important}
-  .navbar-moderno.search-open .nav-search .search-field:has(#btn-camara-bv) input{padding-right:42px!important}
-  .navbar-moderno.search-open .nav-search input:focus{border-color:#9CA3AF!important}
-  .navbar-moderno.search-open .nav-search .btn-search-hero{flex:0 0 38px;width:38px!important;height:38px!important;border-radius:50%!important;padding:0!important}
-  .navbar-moderno.search-open .nav-search .nav-search-close{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;flex-shrink:0;border-radius:10px;color:var(--ink-500)}
-  .navbar-moderno.search-open .nav-search .search-suggest{left:12px;right:12px}
+  .buttons-nav .nav-search-toggle{display:none!important}
+  .navbar-moderno:has(.nav-search){flex-wrap:wrap!important;row-gap:8px}
+  body:has(#navbar-container .nav-search){padding-top:104px!important}
+  .navbar-moderno .nav-search{display:flex!important;order:3;flex:0 0 100%;max-width:none;
+    height:40px;margin:0;gap:6px;border:0;background:transparent;align-items:center}
+  .navbar-moderno .nav-search .search-field{flex:1 1 auto;width:100%;min-width:0;height:38px}
+  .navbar-moderno .nav-search input{width:100%;min-width:0;box-sizing:border-box;height:38px!important;border:1.5px solid var(--ink-300)!important;border-radius:19px!important;padding:0 12px!important;font-size:16px!important;background:#fff!important}
+  .navbar-moderno .nav-search .search-field:has(#btn-camara-bv) input{padding-right:42px!important}
+  .navbar-moderno .nav-search input:focus{border-color:var(--accion-600)!important}
+  .navbar-moderno .nav-search .btn-search-hero{flex:0 0 38px;width:38px!important;height:38px!important;border-radius:50%!important;padding:0!important}
+  .navbar-moderno .nav-search .search-suggest{left:0;right:0}
+  .navbar-moderno .nav-search-close{display:none!important}
 }
 
 /* ============ NAVBAR ESCRITORIO (>=768px): mismo menú hamburguesa que en móvil ============
