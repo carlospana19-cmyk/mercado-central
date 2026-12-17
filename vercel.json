@@ -1,6 +1,7 @@
 {
   "framework": "nextjs",
-  "buildCommand": "npm run build",
+  "installCommand": "npm ci",
+  "buildCommand": "node scripts/home.test.mjs && npm run build",
   "headers": [
     {
       "source": "/(.*)",

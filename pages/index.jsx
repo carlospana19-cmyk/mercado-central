@@ -1,5 +1,6 @@
+import {renderHome} from '../home-render'
 import Head from 'next/head'
-import {COLUMNAS_TARJETA, precioTexto, urlDetalle} from '../utilidades-ui'
+import {COLUMNAS_TARJETA} from '../utilidades-ui'
 
 export async function getServerSideProps({res}) {
   const start = Date.now()
@@ -18,46 +19,22 @@ export async function getServerSideProps({res}) {
     if(!response.ok) throw Error('Consulta pública fallida')
     return response.json()
   }
-  let ads = []
+  let ads = null
   try {
     ads = await list(true)
     if(!ads.length) ads = await list(false)
   } catch(e) { console.warn('Respaldo en navegador',e.name) }
   res.setHeader('Server-Timing','portada;dur='+(Date.now()-start))
-  return {props:{ads}}
+  return {props:{markup:ads === null ? null : renderHome(ads)}}
 }
 
-function Card({ad,hero=false}) {
-  const image = [ad.url_portada,ad.imagenes?.[0]?.url_imagen,ad.url_galeria?.[0]]
-    .find(src=>typeof src==='string' && /^https:\/\//i.test(src))
-  const price = ad.is_sold?'Vendido':precioTexto(ad)||'A consultar'
-  const place = [ad.distrito,ad.provincia].filter(Boolean).join(', ')
-  const href = ad.is_sold?undefined:urlDetalle(ad.id)
-  const picture = image && <img src={image} alt="" loading="lazy"/>
-  if(hero) return <div className="elite-banner-container">
-    <div className="elite-banner-label"><span className="elite-label-text">Recién Agregado</span></div>
-    <div className="elite-slider-wrapper"><div className="elite-banner-slide active">
-      <a className="elite-banner" href={href}><div className="elite-banner-image">{picture}</div>
-      <div className="elite-banner-content"><div className="elite-banner-price">{price}</div>
-      <h3 className="elite-banner-title">{ad.titulo}</h3><div className="elite-banner-location">{place}</div></div></a>
-    </div></div></div>
-  return <a className="mc-card card" href={href}>
-    <div className="mc-card-foto">{picture}</div><div className="mc-card-cuerpo">
-    <div className="mc-card-precio"><span className="mc-precio-valor">{price}</span></div>
-    <h3 className="mc-card-titulo">{ad.titulo}</h3><p className="mc-card-meta">{place}</p></div></a>
-}
-
-export default function Home({ads}) {
+export default function Home({markup}) {
   return <>
     <Head><title>Mercados Central — Anuncios clasificados en Panamá</title>
       <meta name="robots" content="noindex, nofollow, noarchive"/></Head>
-    <section className="products" id="products"><div className="box-container">
-      {ads.length>0 && <div className="main-content-wrapper">
-        <Card hero ad={ads[0]}/>
-        {ads.length>5 && <div className="ads-row row-3-cols">
-          {ads.slice(5,11).map(ad=><Card key={ad.id} ad={ad}/>)}
-        </div>}
-      </div>}
-    </div></section>
+    <section className="products" id="products">
+      <div className="box-container" data-ssr={markup === null ? undefined : 'home'}
+        dangerouslySetInnerHTML={{__html:markup || ''}}/>
+    </section>
   </>
 }

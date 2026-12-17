@@ -11,3 +11,10 @@ for (const item of fs.readdirSync('.', {withFileTypes:true})) {
 for (const dir of ['css','webfonts','i18n','images','img','assets','fonts','videos','js']) {
   if (fs.existsSync(dir)) fs.cpSync(dir,'public/'+dir,{recursive:true,filter:p=>!p.split(/[\\/]/).some(n=>n.startsWith('.')) && (!fs.statSync(p).isFile() || /\.(css|js|json|png|svg|ico|jpe?g|webp|woff2?|ttf|mp4|gif)$/i.test(p))});
 }
+
+// El sitio solo necesita estos dos fondos de la app.
+const heroDir = 'mercadocentral_app/assets/images';
+fs.mkdirSync('public/'+heroDir,{recursive:true});
+for (const name of ['hero-portada.jpg','hero-tarjetas.jpg']) {
+  fs.copyFileSync(heroDir+'/'+name,'public/'+heroDir+'/'+name);
+}
