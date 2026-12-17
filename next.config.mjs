@@ -1,4 +1,10 @@
+import fs from 'node:fs'
+  const config = fs.readFileSync(process.cwd()+'/supabase-client.js','utf8')
+  const key = config.match(/const supabaseAnonKey\s*=\s*['"](sb_publishable_[\w-]+)['"]/)?.[1]
+  const origin = config.match(/const supabaseUrl\s*=\s*['"](https:\/\/[a-z0-9]+\.supabase\.co)/)?.[1]
+if (!key || !origin) throw Error("Falta configuración pública de Supabase")
 export default {
+  env: { MC_PUBLIC_KEY: key, MC_PUBLIC_URL: origin },
   poweredByHeader: false,
   async rewrites() { return [{source:'/index.html',destination:'/'}] }
 }

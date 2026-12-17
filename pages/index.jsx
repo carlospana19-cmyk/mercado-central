@@ -4,10 +4,8 @@ import {COLUMNAS_TARJETA, precioTexto, urlDetalle} from '../utilidades-ui'
 export async function getServerSideProps({res}) {
   const start = Date.now()
   res.setHeader('Cache-Control','private, no-store')
-  const fs = await import('node:fs')
-  const config = fs.readFileSync(process.cwd()+'/supabase-client.js','utf8')
-  const key = config.match(/const supabaseAnonKey\s*=\s*['"](sb_publishable_[\w-]+)['"]/)?.[1]
-  const origin = config.match(/const supabaseUrl\s*=\s*['"](https:\/\/[a-z0-9]+\.supabase\.co)/)?.[1]
+  const key = process.env.MC_PUBLIC_KEY
+  const origin = process.env.MC_PUBLIC_URL
   const signal = AbortSignal.timeout(2400)
   async function list(featured) {
     const url = new URL('/rest/v1/anuncios',origin)
