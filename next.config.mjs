@@ -6,5 +6,5 @@ if (!key || !origin) throw Error("Falta configuración pública de Supabase")
 export default {
   env: { MC_PUBLIC_KEY: key, MC_PUBLIC_URL: origin },
   poweredByHeader: false,
-  async rewrites() { return [{source:'/index.html',destination:'/'}] }
+  async rewrites() { return {beforeFiles:[{source:'/resultados.html',destination:'/resultados'},{source:'/index.html',destination:'/'}]} }
 }

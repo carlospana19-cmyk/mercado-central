@@ -4,7 +4,7 @@ fs.mkdirSync('public',{recursive:true});
 for (const item of fs.readdirSync('.', {withFileTypes:true})) {
   const name = item.name;
   if (item.isFile() && /^(robots\.txt|[\w.-]+\.(html|css|js|png|svg|ico|jpg|jpeg|webp|woff2|mp4|webmanifest))$/i.test(name)
-      && !/^(index\.html|.*\.config\.js|.*\.test\.js)$/.test(name)) {
+      && !/^(index\.html|resultados\.html|.*\.config\.js|.*\.test\.js)$/.test(name)) {
     fs.copyFileSync(name,'public/'+name);
   }
 }
@@ -18,3 +18,9 @@ fs.mkdirSync('public/'+heroDir,{recursive:true});
 for (const name of ['hero-portada.jpg','hero-tarjetas.jpg']) {
   fs.copyFileSync(heroDir+'/'+name,'public/'+heroDir+'/'+name);
 }
+
+// Reutilizar el marco HTML original y sus filtros sin duplicar los scripts.
+const template = fs.readFileSync('resultados.html','utf8').split('<body>')[1].split('</body>')[0]
+  .replace(/<script[^]*?<\/script>/g,'').trim()
+fs.writeFileSync('results-shell.json', JSON.stringify(template))
+if (!template.includes('<!-- Los resultados se insertan aquí con JavaScript -->')) throw Error('Falta el punto de inserción de resultados')

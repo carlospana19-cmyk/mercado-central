@@ -1,3 +1,4 @@
+import { orderResults, RESULTS_PER_PAGE } from './results-order.js';
 import { supabase } from './supabase-client.js';
 import { generateAttributesHTML, UIComponents, cleanLocationString } from './UIComponents.js';
 import { DEFAULT_CATEGORIES } from './config-categories.js';
@@ -265,7 +266,7 @@ function initializeCategoryHero() {
 }
 
 // --- PAGINACIÓN ---
-const RESULTS_PER_PAGE = 12; // Número de resultados por página
+
 let currentPage = 1; // Página actual
 let visualPageCursors = [null];
 let resultsRequestGeneration = 0;
@@ -303,11 +304,18 @@ async function loadAndFilterResults() {
     const priceMax = document.getElementById('price-max').value;
     const visualMode = params.get('visual') === '1';
 
+    const grid = document.getElementById('results-container');
+    const reuse = requestGeneration === 1 && grid?.hasAttribute('data-ssr-count')
+        && !visualMode && requestPage === 1 && !priceMin && !priceMax && !selectedCategories.length
+        && document.getElementById('sort-select')?.value === 'recent';
     let products;
     let visualTotalCount = 0;
     let visualHasNext = false;
     let visualNextCursor = null;
-    if (visualMode) {
+    if (reuse) {
+        products = [];
+        activateResults(grid);
+    } else if (visualMode) {
         const canonicalCategories = DEFAULT_CATEGORIES
             .filter(category => category.parent_id === null)
             .map(category => category.nombre);
@@ -392,31 +400,7 @@ async function loadAndFilterResults() {
     }
 
     // === ORDENAMIENTO DE JERARQUÍA ANTIBALAS ===
-    if (!visualMode) products.sort((a, b) => {
-        // Orden NUMÉRICO por plan_priority (desc). Nunca alfabético por featured_plan.
-        // Respaldo solo para filas sin plan_priority (anuncios antiguos): se deriva del plan.
-        const PRIORIDAD_POR_PLAN = { premium: 4, destacado: 3, top: 3, basico: 2 };
-        const getPlanWeight = (ad) => {
-            // featured_until decide: sin vigencia = gratis, sin importar plan_priority/featured_plan
-            if (!destacadoVigente(ad)) return 1; // 1 = gratis
-            const n = Number(ad.plan_priority);
-            if (Number.isFinite(n) && n > 0) return n;
-            return PRIORIDAD_POR_PLAN[planVigente(ad)] || 1;
-        };
-        
-        const weightA = getPlanWeight(a);
-        const weightB = getPlanWeight(b);
-        
-        // 1. Priorizar por peso comercial
-        if (weightA !== weightB) {
-            return weightB - weightA;
-        }
-
-        // 2. Desempate por fecha más reciente
-        const dateA = new Date(a.created_at || a.fecha_publicacion || 0);
-        const dateB = new Date(b.created_at || b.fecha_publicacion || 0);
-        return dateB - dateA;
-    });
+    if (!visualMode && !reuse) orderResults(products);
 
     // === ORDENAMIENTO POR DROPDOWN (Fase 2) ===
     const sortMode = document.getElementById('sort-select')?.value || 'recent';
@@ -469,7 +453,7 @@ async function loadAndFilterResults() {
     // === PAGINACIÓN EN FRONTEND ===
     // Calcular paginación basada en los datos ya ordenados
     const itemsPerPage = RESULTS_PER_PAGE;
-    const totalItems = visualMode ? visualTotalCount : (products ? products.length : 0);
+    const totalItems = reuse ? Number(grid.dataset.ssrCount) : visualMode ? visualTotalCount : (products ? products.length : 0);
     const totalPages = Math.ceil(totalItems / itemsPerPage);
     const startIndex = (requestPage - 1) * itemsPerPage;
     const endIndex = startIndex + itemsPerPage;
@@ -478,7 +462,7 @@ async function loadAndFilterResults() {
         : products ? products.slice(startIndex, endIndex) : [];
 
     // Renderizar los productos paginados
-    displayFilteredProducts(paginatedProducts);
+    if (!reuse) displayFilteredProducts(paginatedProducts);
     displaySubcategoryFilters(subcategoriesWithCounts);
     updateSummary(query, mainCategory, totalItems);
     if (visualMode) updateVisualSummary(products, params, totalItems);
@@ -545,393 +529,11 @@ function displayFilteredProducts(ads) {
     summary.innerHTML = `<p><strong>Encontrados ${ads.length} anuncios</strong></p>`;
     // NO cambiar la clase, mantener el ID #results-container para que los media queries funcionen
 
-    // Función para convertir URL de YouTube/Vimeo a embed
-    const getVideoEmbedUrl = (videoUrl) => {
-        if (!videoUrl) return null;
-        
-        // YouTube
-        const youtubeRegex = /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/watch\?v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
-        const youtubeMatch = videoUrl.match(youtubeRegex);
-        if (youtubeMatch) {
-            return `https://www.youtube.com/embed/${youtubeMatch[1]}?rel=0&modestbranding=1`;
-        }
-        
-        // Vimeo
-        const vimeoRegex = /(?:https?:\/\/)?(?:www\.)?vimeo\.com\/(\d+)/;
-        const vimeoMatch = videoUrl.match(vimeoRegex);
-        if (vimeoMatch) {
-            return `https://player.vimeo.com/video/${vimeoMatch[1]}`;
-        }
-        
-        return null;
-    };
+    renderResultCards(container, ads.map(ad => tarjetaAnuncioHTML(ad)).join(''), ads);
+    activateResults(container);
+}
 
-    const adsHTML = ads.map(product => {
-        // 1. Extraer la imagen correcta - formato unificado para todos los planes
-        // Prioridad: imagen_portada > imagenes[0] > url_portada > url_galeria > placeholder
-        let imagenUrl = null;
-        
-        if (product.imagen_portada) {
-            imagenUrl = product.imagen_portada;
-        } else if (product.imagenes && product.imagenes[0]?.url_imagen) {
-            imagenUrl = product.imagenes[0].url_imagen;
-        } else if (product.url_portada) {
-            imagenUrl = product.url_portada;
-        } else if (Array.isArray(product.url_galeria) && product.url_galeria.length > 0) {
-            imagenUrl = product.url_galeria[0];
-        } else if (product.url_galeria && typeof product.url_galeria === 'string') {
-            imagenUrl = product.url_galeria;
-        } else {
-            imagenUrl = 'img/placeholder.jpg';
-        }
-
-        // 2. Asegurar que atributos_clave sea un objeto para la tarjeta
-        let attrs = product.atributos_clave || {};
-        if (typeof attrs === 'string') {
-            try { attrs = JSON.parse(attrs); } catch(e) { attrs = {}; }
-        }
-
-        // 3. Crear el objeto limpio para la tarjeta
-        const ad = { 
-            ...product, 
-            url_portada: imagenUrl, 
-            atributos_clave: attrs 
-        };
-        const videoEmbedUrl = getVideoEmbedUrl(ad.url_video);
-        const priceFormatted = new Intl.NumberFormat('es-PA', { style: 'currency', currency: 'PAB' }).format(ad.precio);
-        const cardClass = ad.is_premium ? 'tarjeta-auto' : 'box';
-        const categoria = ad.categoria ? ad.categoria.toLowerCase() : '';
-        
-        // SISTEMA DE DESTACADOS: Badges con coronas
-        let cardExtraClass = '';
-
-        // === LÓGICA DE BADGES CON CORONAS SEGÚN EL PLAN ===
-        const plan = planVigente(ad); // solo cuenta si featured_until está en el futuro
-        let crownBadgeHTML = '';
-        
-        if (plan === 'basico') {
-            crownBadgeHTML = `<div class="card-crown-badge"><i class="fas fa-crown crown-bronze"></i></div>`;
-            cardExtraClass = 'card-basico';
-        } else if (plan === 'premium') {
-            crownBadgeHTML = `<div class="card-crown-badge"><i class="fas fa-crown crown-silver"></i></div>`;
-            cardExtraClass = 'card-premium';
-        } else if (plan === 'top') {
-            crownBadgeHTML = `<div class="card-crown-badge"><i class="fas fa-crown crown-gold"></i></div>`;
-            cardExtraClass = 'card-top';
-        } else if (plan === 'destacado') {
-            crownBadgeHTML = `<div class="card-crown-badge"><i class="fas fa-crown crown-gold"></i></div>`;
-            cardExtraClass = 'card-destacado';
-        } else if (plan === 'elite') {
-            crownBadgeHTML = `<div class="card-crown-badge"><i class="fas fa-gem crown-diamond"></i></div>`;
-            cardExtraClass = 'card-elite';
-        }
-        
-        // Badge de urgente con ícono de reloj
-        let urgentBadge = '';
-        if (ad.enhancements && ad.enhancements.is_urgent) {
-            urgentBadge = '<span class="badge-urgent" title="Urgente"><i class="fas fa-clock"></i></span>';
-        }
-
-        // --- DETALLES DE VEHÍCULOS (desde JSONB) ---
-        let vehicleDetailsHTML = '';
-        if (ad.atributos_clave && typeof ad.atributos_clave === 'object' && ad.categoria) {
-            const attr = ad.atributos_clave;
-            const categoria = ad.categoria.toLowerCase();
-            
-            // SOLO mostrar si es categoría de VEHÍCULO
-            if (categoria.includes('vehículo') || categoria.includes('auto') || categoria.includes('carro') || categoria.includes('moto')) {
-                if (attr.marca || attr.anio || attr.transmision || attr.combustible || attr.kilometraje) {
-                    let details = [];
-                    if (attr.marca) details.push(`<span><i class="fas fa-car"></i> ${attr.marca}</span>`);
-                    if (attr.anio) details.push(`<span><i class="fas fa-calendar-alt"></i> ${attr.anio}</span>`);
-                    if (attr.kilometraje) details.push(`<span><i class="fas fa-tachometer-alt"></i> ${attr.kilometraje.toLocaleString()} km</span>`);
-                    if (attr.transmision) details.push(`<span><i class="fas fa-cogs"></i> ${attr.transmision}</span>`);
-                    if (attr.combustible) details.push(`<span><i class="fas fa-gas-pump"></i> ${attr.combustible}</span>`);
-                    
-                    if (details.length > 0) {
-                        vehicleDetailsHTML = `<div class="vehicle-details">${details.slice(0, 3).join('')}</div>`;
-                    }
-                }
-            }
-        }
-        
-        // --- DETALLES DE INMUEBLES (desde JSONB) ---
-        let realEstateDetailsHTML = '';
-        if (ad.atributos_clave && typeof ad.atributos_clave === 'object' && ad.categoria) {
-            const attr = ad.atributos_clave;
-            const categoria = ad.categoria.toLowerCase();
-            
-            // SOLO mostrar si es categoría de INMUEBLE
-            if (categoria.includes('inmueble') || categoria.includes('casa') || categoria.includes('apartamento') || categoria.includes('propiedad')) {
-                if (attr.m2 || attr.habitaciones || attr.baños) {
-                    let details = [];
-                    if (attr.m2) details.push(`<span><i class="fas fa-ruler-combined"></i> ${attr.m2} m²</span>`);
-                    if (attr.habitaciones) details.push(`<span><i class="fas fa-bed"></i> ${attr.habitaciones} hab</span>`);
-                    if (attr.baños) details.push(`<span><i class="fas fa-bath"></i> ${attr.baños} baños</span>`);
-                    
-                    if (details.length > 0) {
-                        realEstateDetailsHTML = `<div class="real-estate-details">${details.join('')}</div>`;
-                    }
-                }
-            }
-        }
-
-        // --- SECCIÓN: Iconos de atributos de electrónica ---
-        let electronicsDetailsHTML = '';
-        if (ad.atributos_clave && typeof ad.atributos_clave === 'object' && ad.categoria) {
-            const attr = ad.atributos_clave;
-
-            // Lista de subcategorías de electrónica
-            const electronicsSubcats = ["celulares y teléfonos", "computadoras", "consolas y videojuegos", "audio y video", "fotografía", "electrónica"];
-
-            // Solo mostrar si es categoría Electrónica
-            if (electronicsSubcats.some(subcat => categoria.includes(subcat))) {
-                let details = [];
-
-                if (attr.marca) details.push(`<span><i class="fas fa-tag"></i> ${attr.marca}</span>`);
-                if (attr.modelo) details.push(`<span><i class="fas fa-mobile-alt"></i> ${attr.modelo}</span>`);
-                if (attr.almacenamiento) details.push(`<span><i class="fas fa-hdd"></i> ${attr.almacenamiento} GB</span>`);
-                if (attr.memoria_ram) details.push(`<span><i class="fas fa-microchip"></i> ${attr.memoria_ram} GB RAM</span>`);
-                if (attr.procesador) details.push(`<span><i class="fas fa-microchip"></i> ${attr.procesador}</span>`);
-                if (attr.tipo_computadora) details.push(`<span><i class="fas fa-laptop"></i> ${attr.tipo_computadora}</span>`);
-                if (attr.plataforma) details.push(`<span><i class="fas fa-gamepad"></i> ${attr.plataforma}</span>`);
-                if (attr.condicion) details.push(`<span><i class="fas fa-star"></i> ${attr.condicion}</span>`);
-                if (attr.tipo_articulo) details.push(`<span><i class="fas fa-microchip"></i> ${attr.tipo_articulo}</span>`);
-
-                // Mostrar solo los primeros 3 atributos para no saturar la tarjeta
-                if (details.length > 0) {
-                    electronicsDetailsHTML = `
-                        <div class="electronics-details">
-                            ${details.slice(0, 3).join('')}
-                        </div>
-                    `;
-                }
-            }
-        }
-
-        // --- SECCIÓN: Iconos de atributos de hogar y muebles ---
-        let homeFurnitureDetailsHTML = '';
-        if (ad.atributos_clave && typeof ad.atributos_clave === 'object' && ad.categoria) {
-            const attr = ad.atributos_clave;
-
-            // Lista de subcategorías de hogar
-            const homeFurnitureSubcats = ["Artículos de Cocina", "Decoración", "Electrodomésticos", "Jardín y Exterior", "Muebles"];
-
-            // Solo mostrar si es categoría Hogar/Muebles
-            if (attr.subcategoria && homeFurnitureSubcats.includes(attr.subcategoria)) {
-                let details = [];
-
-                // Iconos específicos por tipo de electrodoméstico
-                if (attr.tipo_electrodomestico) {
-                    const electroIcon = {
-                        'Refrigerador': 'fas fa-snowflake',
-                        'Lavadora': 'fas fa-tint',
-                        'Microondas': 'fas fa-fire',
-                        'Estufa': 'fas fa-fire-alt',
-                        'Licuadora': 'fas fa-blender',
-                        'Aspiradora': 'fas fa-wind'
-                    };
-                    const icon = electroIcon[attr.tipo_electrodomestico] || 'fas fa-plug';
-                    details.push(`<span><i class="${icon}"></i> ${attr.tipo_electrodomestico}</span>`);
-                }
-
-                if (attr.tipo_mueble) details.push(`<span><i class="fas fa-couch"></i> ${attr.tipo_mueble}</span>`);
-                if (attr.tipo_articulo) details.push(`<span><i class="fas fa-couch"></i> ${attr.tipo_articulo}</span>`);
-                if (attr.tipo_decoracion) details.push(`<span><i class="fas fa-paint-brush"></i> ${attr.tipo_decoracion}</span>`);
-                if (attr.material) details.push(`<span><i class="fas fa-cube"></i> ${attr.material}</span>`);
-                if (attr.marca) details.push(`<span><i class="fas fa-tag"></i> ${attr.marca}</span>`);
-                if (attr.color) details.push(`<span><i class="fas fa-palette"></i> ${attr.color}</span>`);
-                if (attr.condicion) details.push(`<span><i class="fas fa-check-circle"></i> ${attr.condicion}</span>`);
-
-                // Mostrar solo los primeros 3 atributos
-                if (details.length > 0) {
-                    homeFurnitureDetailsHTML = `
-                        <div class="home-furniture-details">
-                            ${details.slice(0, 3).join('')}
-                        </div>
-                    `;
-                }
-            }
-        }
-        // --- SECCIÓN: Iconos de atributos de moda y belleza ---
-        let fashionDetailsHTML = '';
-        if (ad.atributos_clave && typeof ad.atributos_clave === 'object' && ad.categoria) {
-            const attr = ad.atributos_clave;
-            
-            // Lista de subcategorías de moda
-            const fashionSubcats = ["ropa de mujer", "ropa de hombre", "ropa de niños", "calzado", "bolsos y carteras", "accesorios", "joyería y relojes", "salud y belleza", "moda y belleza"];
-            
-            // Solo mostrar si es categoría Moda y Belleza
-            if (fashionSubcats.some(subcat => categoria.includes(subcat))) {
-                let details = [];
-                
-                if (attr.tipo_prenda) details.push(`<span><i class="fas fa-tshirt"></i> ${attr.tipo_prenda}</span>`);
-                if (attr.tipo_calzado) details.push(`<span><i class="fas fa-shoe-prints"></i> ${attr.tipo_calzado}</span>`);
-                if (attr.tipo_bolso) details.push(`<span><i class="fas fa-shopping-bag"></i> ${attr.tipo_bolso}</span>`);
-                if (attr.tipo_accesorio) details.push(`<span><i class="fas fa-glasses"></i> ${attr.tipo_accesorio}</span>`);
-                if (attr.tipo_joya) details.push(`<span><i class="fas fa-gem"></i> ${attr.tipo_joya}</span>`);
-                if (attr.tipo_producto) details.push(`<span><i class="fas fa-spray-can"></i> ${attr.tipo_producto}</span>`);
-                if (attr.talla) details.push(`<span><i class="fas fa-ruler"></i> Talla ${attr.talla}</span>`);
-                if (attr.talla_calzado) details.push(`<span><i class="fas fa-ruler"></i> Talla ${attr.talla_calzado}</span>`);
-                if (attr.marca) details.push(`<span><i class="fas fa-tag"></i> ${attr.marca}</span>`);
-                if (attr.condicion) details.push(`<span><i class="fas fa-check-circle"></i> ${attr.condicion}</span>`);
-                
-                // Mostrar solo los primeros 3 atributos
-                if (details.length > 0) {
-                    fashionDetailsHTML = `
-                        <div class="fashion-details">
-                            ${details.slice(0, 3).join('')}
-                        </div>
-                    `;
-                }
-            }
-        }
-
-        // --- SECCIÓN: Iconos de atributos de deportes y hobbies ---
-        let sportsDetailsHTML = '';
-        if (ad.atributos_clave && typeof ad.atributos_clave === 'object' && ad.categoria) {
-            const attr = ad.atributos_clave;
-            const categoria = ad.categoria.toLowerCase();
-            
-            const sportsSubcats = ["Bicicletas", "Coleccionables", "Deportes", "Instrumentos Musicales", "Libros, Revistas y Comics", "Otros Hobbies"];
-            
-            if (attr.subcategoria && sportsSubcats.includes(attr.subcategoria)) {
-                let details = [];
-                
-                // Iconos específicos por subcategoría
-                if (attr.tipo_bicicleta) details.push(`<span><i class="fas fa-bicycle"></i> ${attr.tipo_bicicleta}</span>`);
-                if (attr.tipo_instrumento) details.push(`<span><i class="fas fa-music"></i> ${attr.tipo_instrumento}</span>`);
-                if (attr.tipo_articulo) details.push(`<span><i class="fas fa-trophy"></i> ${attr.tipo_articulo}</span>`);
-                if (attr.marca) details.push(`<span><i class="fas fa-tag"></i> ${attr.marca}</span>`);
-                if (attr.aro) details.push(`<span><i class="fas fa-circle-notch"></i> Aro ${attr.aro}</span>`);
-                if (attr.condicion) details.push(`<span><i class="fas fa-star"></i> ${attr.condicion}</span>`);
-                
-                if (details.length > 0) {
-                    sportsDetailsHTML = `
-                        <div class="sports-details">
-                            ${details.slice(0, 3).join('')}
-                        </div>
-                    `;
-                }
-            }
-        }
-
-        // --- SECCIÓN: Iconos de atributos de mascotas ---
-        let petsDetailsHTML = '';
-        if (ad.atributos_clave && typeof ad.atributos_clave === 'object' && ad.categoria) {
-            const attr = ad.atributos_clave;
-            const categoria = ad.categoria.toLowerCase();
-            
-            const petsSubcats = ["Perros", "Gatos", "Aves", "Peces", "Otros Animales", "Accesorios para Mascotas"];
-            
-            if (attr.subcategoria && petsSubcats.includes(attr.subcategoria)) {
-                let details = [];
-                
-                if (attr.tipo_anuncio) details.push(`<span><i class="fas fa-paw"></i> ${attr.tipo_anuncio}</span>`);
-                if (attr.tipo_accesorio) details.push(`<span><i class="fas fa-bone"></i> ${attr.tipo_accesorio}</span>`);
-                if (attr.raza) details.push(`<span><i class="fas fa-dog"></i> ${attr.raza}</span>`);
-                if (attr.edad_mascota) details.push(`<span><i class="fas fa-birthday-cake"></i> ${attr.edad_mascota}</span>`);
-                if (attr.genero) details.push(`<span><i class="fas fa-venus-mars"></i> ${attr.genero}</span>`);
-                if (attr.marca) details.push(`<span><i class="fas fa-tag"></i> ${attr.marca}</span>`);
-                
-                if (details.length > 0) {
-                    petsDetailsHTML = `
-                        <div class="pets-details">
-                            ${details.slice(0, 3).join('')}
-                        </div>
-                    `;
-                }
-            }
-        }
-
-        // --- SECCIÓN: Iconos de atributos de servicios ---
-        let servicesDetailsHTML = '';
-        if (ad.atributos_clave && typeof ad.atributos_clave === 'object' && ad.categoria) {
-            const attr = ad.atributos_clave;
-            const categoria = ad.categoria.toLowerCase();
-            
-            const servicesSubcats = ["Servicios de Construcción", "Servicios de Educación", "Servicios de Eventos", "Servicios de Salud", "Servicios de Tecnología", "Servicios para el Hogar", "Otros Servicios"];
-            
-            if (attr.subcategoria && servicesSubcats.includes(attr.subcategoria)) {
-                let details = [];
-                
-                if (attr.tipo_servicio) details.push(`<span><i class="fas fa-wrench"></i> ${attr.tipo_servicio}</span>`);
-                if (attr.modalidad) details.push(`<span><i class="fas fa-location-arrow"></i> ${attr.modalidad}</span>`);
-                if (attr.experiencia) details.push(`<span><i class="fas fa-award"></i> ${attr.experiencia}</span>`);
-                
-                if (details.length > 0) {
-                    servicesDetailsHTML = `
-                        <div class="services-details">
-                            ${details.slice(0, 3).join('')}
-                        </div>
-                    `;
-                }
-            }
-        }
-
-        // --- SECCIÓN: Iconos de atributos de negocios ---
-        let businessDetailsHTML = '';
-        if (ad.atributos_clave && typeof ad.atributos_clave === 'object' && ad.categoria) {
-            const attr = ad.atributos_clave;
-            const categoria = ad.categoria.toLowerCase();
-            
-            const businessSubcats = ["Equipos para Negocios", "Maquinaria para Negocios", "Negocios en Venta"];
-            
-            if (attr.subcategoria && businessSubcats.includes(attr.subcategoria)) {
-                let details = [];
-                
-                if (attr.tipo_negocio) details.push(`<span><i class="fas fa-briefcase"></i> ${attr.tipo_negocio}</span>`);
-                if (attr.tipo_equipo) details.push(`<span><i class="fas fa-cogs"></i> ${attr.tipo_equipo}</span>`);
-                if (attr.marca) details.push(`<span><i class="fas fa-tag"></i> ${attr.marca}</span>`);
-                if (attr.modelo) details.push(`<span><i class="fas fa-barcode"></i> ${attr.modelo}</span>`);
-                if (attr.años_operacion) details.push(`<span><i class="fas fa-calendar-check"></i> ${attr.años_operacion}</span>`);
-                if (attr.incluye) details.push(`<span><i class="fas fa-check-circle"></i> ${attr.incluye}</span>`);
-                if (attr.razon_venta) details.push(`<span><i class="fas fa-info-circle"></i> ${attr.razon_venta}</span>`);
-                if (attr.condicion) details.push(`<span><i class="fas fa-star"></i> ${attr.condicion}</span>`);
-                
-                if (details.length > 0) {
-                    businessDetailsHTML = `
-                        <div class="business-details">
-                            ${details.slice(0, 3).join('')}
-                        </div>
-                    `;
-                }
-            }
-        }
-
-        // --- SECCIÓN: Iconos de atributos de comunidad ---
-        let communityDetailsHTML = '';
-        if (ad.atributos_clave && typeof ad.atributos_clave === 'object' && ad.categoria) {
-            const attr = ad.atributos_clave;
-            const categoria = ad.categoria.toLowerCase();
-
-            const communitySubcats = ["Clases y Cursos", "Eventos", "Otros"];
-            
-            if (attr.subcategoria && communitySubcats.includes(attr.subcategoria)) {
-                let details = [];
-                
-                if (attr.tipo_evento) details.push(`<span><i class="fas fa-calendar-day"></i> ${attr.tipo_evento}</span>`);
-                if (attr.tipo_actividad) details.push(`<span><i class="fas fa-users"></i> ${attr.tipo_actividad}</span>`);
-                if (attr.tipo_clase) details.push(`<span><i class="fas fa-chalkboard-teacher"></i> ${attr.tipo_clase}</span>`);
-                if (attr.nivel) details.push(`<span><i class="fas fa-chart-line"></i> ${attr.nivel}</span>`);
-                if (attr.modalidad) details.push(`<span><i class="fas fa-map-marker-alt"></i> ${attr.modalidad}</span>`);
-                if (attr.fecha_evento) details.push(`<span><i class="fas fa-calendar-alt"></i> ${attr.fecha_evento}</span>`);
-                
-                if (details.length > 0) {
-                    communityDetailsHTML = `
-                        <div class="community-details">
-                            ${details.slice(0, 3).join('')}
-                        </div>
-                    `;
-                }
-            }
-        }
-
-        // ✅ FASE 2: la tarjeta vive en un archivo compartido (tarjeta-anuncio.js)
-        // — mismo HTML que el perfil del vendedor y la sección "Más anuncios" del detalle.
-        return tarjetaAnuncioHTML(ad);
-    }).join('');
-        renderResultCards(container, adsHTML, ads);
+function activateResults(container) {
     observarImpresiones(container, 'busqueda');
 
     // ✅ FIJAR: Destruir Swipers previos y guardar referencias
