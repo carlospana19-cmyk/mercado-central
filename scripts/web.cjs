@@ -4,7 +4,7 @@ fs.mkdirSync('public',{recursive:true});
 for (const item of fs.readdirSync('.', {withFileTypes:true})) {
   const name = item.name;
   if (item.isFile() && /^(robots\.txt|[\w.-]+\.(html|css|js|png|svg|ico|jpg|jpeg|webp|woff2|mp4|webmanifest))$/i.test(name)
-      && !/^(index\.html|(?:login|registro|forgot-password|reset-password)\.html|perfil-vendedor\.html|detalle-producto\.html|resultados\.html|.*\.config\.js|.*\.test\.js)$/.test(name)) {
+      && !/^(index\.html|panel-unificado\.html|(?:login|registro|forgot-password|reset-password)\.html|perfil-vendedor\.html|detalle-producto\.html|resultados\.html|.*\.config\.js|.*\.test\.js)$/.test(name)) {
     fs.copyFileSync(name,'public/'+name);
   }
 }
@@ -31,3 +31,10 @@ for (const id of ['product-name','product-price','gallery-wrapper','seller-line'
   if (!detail.includes('id="'+id+'"')) throw Error('Falta elemento: '+id)
 }
 fs.writeFileSync('detail-shell.json', JSON.stringify(detail))
+
+const panel = fs.readFileSync('panel-unificado.html','utf8')
+  .split('<body id="panel-unificado-page">')[1].split('</body>')[0]
+  .replace(/<script[^]*?<\/script>/g,'')
+  .replace('<main class="panel-unificado-container">','<main class="panel-unificado-container" inert>')
+  .replace(/<form(?=\s)/g,'<form method="post"')
+fs.writeFileSync('panel-shell.json',JSON.stringify(panel))
