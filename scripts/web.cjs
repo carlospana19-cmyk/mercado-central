@@ -4,7 +4,7 @@ fs.mkdirSync('public',{recursive:true});
 for (const item of fs.readdirSync('.', {withFileTypes:true})) {
   const name = item.name;
   if (item.isFile() && /^(robots\.txt|[\w.-]+\.(html|css|js|png|svg|ico|jpg|jpeg|webp|woff2|mp4|webmanifest))$/i.test(name)
-      && !/^(index\.html|publicar\.html|editar-anuncio\.html|panel-unificado\.html|(?:login|registro|forgot-password|reset-password)\.html|perfil-vendedor\.html|detalle-producto\.html|resultados\.html|.*\.config\.js|.*\.test\.js)$/.test(name)) {
+      && !/^(index\.html|admin\.html|publicar\.html|editar-anuncio\.html|panel-unificado\.html|(?:login|registro|forgot-password|reset-password)\.html|perfil-vendedor\.html|detalle-producto\.html|resultados\.html|.*\.config\.js|.*\.test\.js)$/.test(name)) {
     fs.copyFileSync(name,'public/'+name);
   }
 }
@@ -50,3 +50,9 @@ const publish = fs.readFileSync('publicar.html','utf8').split('<body>')[1].split
   .replace('<form id="ad-form">','<form id="ad-form" method="post" inert>')
 if (!publish.includes('id="ad-form" method="post" inert')) throw Error('Falta el formulario de publicación')
 fs.writeFileSync('publish-shell.json',JSON.stringify(publish))
+
+const admin = fs.readFileSync('admin.html','utf8')
+const adminShell = admin.split('<body>')[1].split('</body>')[0].replace(/<script[^]*?<\/script>/g,'')
+  .replace('<form id="form-generar-token">','<form id="form-generar-token" method="post">')
+const adminStyle = admin.match(/<style>([^]*?)<\/style>/)[1]
+fs.writeFileSync('admin-shell.json',JSON.stringify({html:adminShell,css:adminStyle}))

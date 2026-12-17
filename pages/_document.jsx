@@ -5,6 +5,18 @@ import NextDocument, {Html, Head, Main, NextScript} from 'next/document'
 export default class Document extends NextDocument {
  render() {
   const auth = authMode(this.props.__NEXT_DATA__.page)
+  if (this.props.__NEXT_DATA__.page === '/admin') {
+    return <Html lang="es"><Head>
+      <meta httpEquiv="Content-Security-Policy" content="connect-src * https://*.ingest.us.sentry.io https://*.ingest.sentry.io; default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://browser.sentry-cdn.com https://fonts.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; frame-src 'self' https://wa.me; child-src 'self' https://wa.me;" />
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+      <script src="https://browser.sentry-cdn.com/11.25.0/bundle.min.js" crossOrigin="anonymous" defer />
+      <script src="/sentry-client.js" defer />
+    </Head><body>
+      <Main/>
+      <NextScript/>
+      <script type="module" src="/admin-logic.js" />
+    </body></Html>
+  }
   const publish = this.props.__NEXT_DATA__.page === '/publicar'
   const edit = this.props.__NEXT_DATA__.page === '/editar-anuncio'
   const panel = this.props.__NEXT_DATA__.page === '/panel-unificado'
