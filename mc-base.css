@@ -373,7 +373,7 @@ body{padding-top:76px!important}
     height:40px;margin:0;gap:6px;border:0;background:transparent;align-items:center}
   .navbar-moderno .nav-search .search-field{flex:1 1 auto;width:100%;min-width:0;height:38px}
   .navbar-moderno .nav-search input{width:100%;min-width:0;box-sizing:border-box;height:38px!important;border:1.5px solid var(--ink-300)!important;border-radius:19px!important;padding:0 12px!important;font-size:16px!important;background:#fff!important}
-  .navbar-moderno .nav-search .search-field:has(#btn-camara-bv) input{padding-right:42px!important}
+  .navbar-moderno .nav-search .search-field:has(#btn-camara-bv) input{padding-right:66px!important;text-overflow:ellipsis}
   .navbar-moderno .nav-search input:focus{border-color:var(--accion-600)!important}
   .navbar-moderno .nav-search .btn-search-hero{flex:0 0 38px;width:38px!important;height:38px!important;border-radius:50%!important;padding:0!important}
   .navbar-moderno .nav-search .search-suggest{left:0;right:0}
