@@ -3,16 +3,17 @@
 // ------------------------------------------------------------
 //  Agrega el ícono de cámara al buscador del inicio. El usuario
 //  sube o toma una foto, una Edge Function de Supabase la analiza
-//  con OpenAI (gpt-4o-mini) y prepara un resumen editable en el buscador.
-//  Al confirmar, la búsqueda usa identidad y atributos del catálogo.
+//  con OpenAI (gpt-4o-mini) y abre directamente los resultados del catálogo.
 //
 //  NO toca main.js: reutiliza el buscador de navegación (#mainSearchInput).
 //
 //  INSTALACIÓN:
 //  1) Edita SUPABASE_URL y SUPABASE_ANON_KEY (Paso 3 del LEEME).
 //  2) Sube este archivo a la raíz del sitio (junto a index.html).
-//  3) Pega el snippet de snippet-index.html en tu index.html.
+//  3) Cárgalo como módulo desde index.html.
 // ============================================================
+
+import { appendVisualSearchParams } from "./visual-search-utils.js";
 
 (function () {
   "use strict";
@@ -182,27 +183,6 @@
   }
   overlay.focoAnterior = null;
 
-  function mostrarConfirmacion(input, mensaje) {
-    var existente = $("bv-confirmacion");
-    if (existente) existente.remove();
-    var sugerencias = $("search-suggest");
-    if (sugerencias) sugerencias.classList.remove("open");
-    var host = input.closest(".nav-search") || input.parentElement;
-    if (!host) return;
-
-    var estado = document.createElement("div");
-    estado.id = "bv-confirmacion";
-    estado.setAttribute("role", "status");
-    estado.setAttribute("aria-live", "polite");
-    estado.setAttribute("aria-atomic", "true");
-    estado.textContent = mensaje;
-    estado.style.cssText = "position:absolute;top:calc(100% + 8px);left:0;right:0;" +
-      "z-index:2001;background:#fff;border:1px solid #d8e0e8;border-radius:12px;" +
-      "box-shadow:0 4px 14px rgba(0,0,0,.14);padding:12px 14px;color:#263238;" +
-      "font-size:13px;line-height:1.45;";
-    host.appendChild(estado);
-  }
-
   /* ---------- imagen del usuario -> data URL comprimida ---------- */
   function comprimir(file, signal) {
     return new Promise(function (resolve, reject) {
@@ -293,31 +273,23 @@
       });
   }
 
-  /* ------------- aplicar el resultado al buscador ------------- */
+  /* ------------- abrir los resultados de la foto ------------- */
   function aplicarResultado(res) {
-    var input = $("mainSearchInput");
-    if (!input) return;
+    var texto = typeof res.texto_busqueda === "string" ? res.texto_busqueda.trim() : "";
+    if (!texto && typeof res.tipo_producto === "string") texto = res.tipo_producto.trim();
+    if (!texto) throw new Error("Respuesta inválida del servidor. Revisa la Edge Function.");
     var confianzaValida = ["alta", "media", "baja"].indexOf(res.nivel_confianza) !== -1;
-    var nivelConfianza = confianzaValida ? res.nivel_confianza : "baja";
-
-    input.value = res.texto_busqueda || res.tipo_producto || "";
-
-    window.mcVisualSearch = {
-      texto_busqueda: input.value,
-      tipo_producto: res.tipo_producto || res.texto_busqueda || "",
+    var visualSearch = {
+      texto_busqueda: texto,
+      tipo_producto: res.tipo_producto || texto,
       marca: res.marca || "",
       modelo: res.modelo || "",
       categoria: res.categoria || "",
-      nivel_confianza: nivelConfianza
+      nivel_confianza: confianzaValida ? res.nivel_confianza : "baja"
     };
-
-    var identificacion = [res.marca, res.modelo].filter(Boolean).join(" ");
-    if (!identificacion) identificacion = res.tipo_producto || "producto";
-    var prefijo = nivelConfianza === "baja" ? "Posible identificación" : "Identifiqué";
-    mostrarConfirmacion(
-      input,
-      prefijo + ': ' + identificacion + '. Revisa o edita el texto y pulsa Buscar; no necesitas escribir si está bien.'
-    );
+    var params = new URLSearchParams();
+    appendVisualSearchParams(params, texto, visualSearch);
+    window.location.href = "resultados.html?" + params.toString();
   }
 
   /* ------------- cámara dentro del buscador ------------- */
@@ -389,10 +361,6 @@
 
     enlazarClienteAuth();
     window.addEventListener("mc:supabase-ready", enlazarClienteAuth);
-    input.addEventListener("input", function () {
-      var confirmacion = $("bv-confirmacion");
-      if (confirmacion) confirmacion.remove();
-    });
 
     // Espacio para el ícono a la derecha del campo de texto.
     if (getComputedStyle(campo).position === "static") campo.style.position = "relative";
@@ -471,9 +439,14 @@
           });
         })
         .then(function (res) {
+          if (controlador.signal.aborted) {
+            var error = new Error("Búsqueda por foto cancelada.");
+            error.code = "VISUAL_SEARCH_ABORTED";
+            throw error;
+          }
+          aplicarResultado(res);
           clearTimeout(temporizador);
           overlay(false);
-          aplicarResultado(res);
         })
         .catch(function (err) {
           clearTimeout(temporizador);

@@ -1076,7 +1076,7 @@ function updateVisualSummary(products, params, totalCount) {
     } else if (relatedCount) {
         headingText = 'Sin coincidencias exactas. Opciones relacionadas';
     } else {
-        summary.textContent = translateResults(`No encontramos coincidencias para ${identity}. Prueba otra foto o edita la búsqueda.`);
+        summary.textContent = translateResults(`No encontramos coincidencias para ${identity}. Prueba otra foto o cambia los filtros.`);
         return;
     }
 

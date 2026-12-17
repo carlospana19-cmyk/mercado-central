@@ -177,6 +177,12 @@ test('visual summary reports the displayed page size and global total in Spanish
     update(ads, params, 42);
     assert.equal(summary.textContent, 'Showing 12 of 42 ads.');
     assert.equal(translate('Página 2 · 42 anuncios'), 'Page 2 · 42 ads');
+    window.mcI18n = null;
+    update([], params, 0);
+    assert.equal(summary.textContent, 'No encontramos coincidencias para sedan. Prueba otra foto o cambia los filtros.');
+    window.mcI18n = { t: translate };
+    update([], params, 0);
+    assert.equal(summary.textContent, "We couldn't find matches for sedan. Try another photo or change the filters.");
 });
 
 test('rerendering category counts preserves selected filters for the next page', () => {

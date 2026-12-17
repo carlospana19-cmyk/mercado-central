@@ -148,7 +148,7 @@ mcI18nPattern("en", /^Posible identificación: (.+)\. Revisa o edita el texto y 
 mcI18nPattern("en", /^Sin coincidencias exactas para (.+)\. Prueba otra foto o edita la búsqueda\.$/, function (m) { return "No exact matches for " + m[1] + ". Try another photo or edit the search."; });
 mcI18nPattern("en", /^Sin coincidencias exactas\. Opciones relacionadas: $/, function () { return "No exact matches. Related options: "; });
 mcI18nPattern("en", /^ para (.+)\.$/, function (m) { return " for " + m[1] + "."; });
-mcI18nPattern("en", /^No encontramos coincidencias para (.+)\. Prueba otra foto o edita la búsqueda\.$/, function (m) { return "We couldn't find matches for " + m[1] + ". Try another photo or edit the search."; });
+mcI18nPattern("en", /^No encontramos coincidencias para (.+)\. Prueba otra foto o cambia los filtros\.$/, function (m) { return "We couldn't find matches for " + m[1] + ". Try another photo or change the filters."; });
 mcI18nPattern("en", /^Explora nuestra selección de (.+)$/, function (m, t) { return "Explore our selection of " + (t(m[1]) || m[1]).toLowerCase(); });
 mcI18nPattern("en", /^Anuncios de (.+) — MercadosCentral$/, function (m) { return "Ads from " + m[1] + " — MercadosCentral"; });
 mcI18nPattern("en", /^Anuncios de (.+)$/, function (m) { return "Ads from " + m[1]; });
