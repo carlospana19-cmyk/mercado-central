@@ -7,7 +7,8 @@
   "scripts": {
     "build": "node scripts/web.cjs && next build --webpack",
     "dev": "node scripts/web.cjs && next dev",
-    "start": "next start"
+    "start": "next start",
+    "test": "node --experimental-strip-types --test test/*.test.mjs && node scripts/home.test.mjs && node scripts/results.test.mjs && node --check results-logic.js && node --check product-detail-logic.js && node scripts/detail.test.mjs && node --check perfil-vendedor-logic.js && node scripts/seller.test.mjs"
   },
   "dependencies": {
     "next": "^16.0.0",
