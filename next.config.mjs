@@ -6,5 +6,5 @@ if (!key || !origin) throw Error("Falta configuración pública de Supabase")
 export default {
   env: { MC_PUBLIC_KEY: key, MC_PUBLIC_URL: origin },
   poweredByHeader: false,
-  async rewrites() { return {beforeFiles:[{source:'/login.html',destination:'/login'},{source:'/registro.html',destination:'/registro'},{source:'/forgot-password.html',destination:'/forgot-password'},{source:'/reset-password.html',destination:'/reset-password'},{source:'/perfil-vendedor.html',destination:'/perfil-vendedor'},{source:'/detalle-producto.html',destination:'/detalle-producto'},{source:'/resultados.html',destination:'/resultados'},{source:'/index.html',destination:'/'}]} }
+  async rewrites() { return {beforeFiles:[{source:'/favoritos.html',destination:'/favoritos'},{source:'/login.html',destination:'/login'},{source:'/registro.html',destination:'/registro'},{source:'/forgot-password.html',destination:'/forgot-password'},{source:'/reset-password.html',destination:'/reset-password'},{source:'/perfil-vendedor.html',destination:'/perfil-vendedor'},{source:'/detalle-producto.html',destination:'/detalle-producto'},{source:'/resultados.html',destination:'/resultados'},{source:'/index.html',destination:'/'}]} }
 }

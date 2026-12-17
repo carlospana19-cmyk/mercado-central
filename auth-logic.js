@@ -527,7 +527,8 @@ export async function checkUserLoggedIn() {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) {
             console.log("⚠️ Sin sesión en página protegida, redirigiendo a login...");
-            window.location.href = 'login.html';
+            window.location.href = normalizedPath === '/favoritos'
+                ? 'login.html?redirect=%2Ffavoritos.html' : 'login.html';
         }
     } catch (err) {
         console.error("Error en checkUserLoggedIn:", err);
