@@ -1,7 +1,7 @@
 {
   "framework": "nextjs",
   "installCommand": "npm ci",
-  "buildCommand": "node scripts/home.test.mjs && node scripts/results.test.mjs && node --check results-logic.js && node --check product-detail-logic.js && node scripts/detail.test.mjs && npm run build",
+  "buildCommand": "node scripts/home.test.mjs && node scripts/results.test.mjs && node --check results-logic.js && node --check product-detail-logic.js && node scripts/detail.test.mjs && node --check perfil-vendedor-logic.js && node scripts/seller.test.mjs && npm run build",
   "headers": [
     {
       "source": "/(.*)",

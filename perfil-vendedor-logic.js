@@ -8,8 +8,7 @@ import { COLUMNAS_TARJETA } from './utilidades-ui.js';
 import { initializeAllCardLikes } from './likes-logic.js';
 
 // Paginación simple: "Cargar más" a partir de 24 anuncios
-const PAGE_SIZE = 24;
-
+import {PAGE_SIZE, publicFields, validSeller, displayName, countText, since} from './seller-public.js'
 const params = new URLSearchParams(window.location.search);
 const vendedorId = params.get('id');
 
@@ -24,85 +23,9 @@ const gridEl = document.getElementById('perfil-anuncios');
 const vacioEl = document.getElementById('perfil-vacio');
 const cargarMasEl = document.getElementById('perfil-cargar-mas');
 
-let anuncios = [];
-let anunciosMostrados = 0;
-
-if (!vendedorId) {
-    // Sin id: estado vacío, sin página rota
-    if (vacioEl) vacioEl.style.display = 'block';
-    if (nombreEl) nombreEl.textContent = 'Vendedor no encontrado';
-    if (countEl) countEl.textContent = '';
-} else {
-    cargarPerfil();
-}
-
-async function cargarPerfil() {
-    try {
-        // 1. Perfil del vendedor (misma fuente que la página de detalle)
-        const { data: sellerProfile, error: sellerError } = await supabase
-            .from('profiles')
-            .select('nombre_negocio, nombre_completo, url_foto_perfil, telefono')
-            .eq('id', vendedorId)
-            .single();
-
-        if (sellerError) {
-            console.warn('Vendedor no encontrado:', sellerError);
-            if (vacioEl) vacioEl.style.display = 'block';
-            if (nombreEl) nombreEl.textContent = 'Vendedor no encontrado';
-            if (countEl) countEl.textContent = '';
-            return;
-        }
-
-        const nombre = sellerProfile?.nombre_negocio || sellerProfile?.nombre_completo || 'Vendedor';
-        if (nombreEl) nombreEl.textContent = nombre;
-        document.title = `Anuncios de ${nombre} — MercadosCentral`;
-        if (tituloEl) tituloEl.textContent = `Anuncios de ${nombre}`;
-
-        // Avatar: foto real si existe; si no, círculo con la inicial
-        if (avatarEl) {
-            if (sellerProfile?.url_foto_perfil) {
-                avatarEl.innerHTML = `<img src="${sellerProfile.url_foto_perfil}" alt="${nombre}" loading="lazy">`;
-                avatarEl.classList.add('con-foto');
-            } else {
-                avatarEl.textContent = (nombre || 'V').trim().charAt(0).toUpperCase();
-            }
-        }
-
-        // 2. Anuncios del vendedor (misma consulta que resultados.html: la visibilidad
-        //    la aplican las RLS de Supabase; no se inventa un filtro de estado)
-        const { data: ads, error: adsError } = await supabase
-            .from('anuncios')
-            .select(`${COLUMNAS_TARJETA}, imagenes(url_imagen), profiles(nombre_negocio, nombre_completo, url_foto_perfil)`)
-            .eq('user_id', vendedorId)
-            .eq('activo', true)
-            .order('fecha_publicacion', { ascending: false })
-            .limit(200);
-
-        if (adsError) {
-            console.warn('Error al obtener los anuncios del vendedor:', adsError);
-            if (vacioEl) vacioEl.style.display = 'block';
-            if (countEl) countEl.textContent = '0 anuncios activos';
-            return;
-        }
-
-        anuncios = (ads || []).filter(Boolean);
-        if (countEl) countEl.textContent = `${anuncios.length} anuncios activos`;
-
-        // "Vende desde [mes año]" con la fecha más antigua de sus anuncios (opcional)
-        if (desdeEl) {
-            const fechas = anuncios
-                .map(a => new Date(a.created_at || a.fecha_publicacion || 0).getTime())
-                .filter(t => isFinite(t) && t > 0);
-            if (fechas.length > 0) {
-                const masAntigua = new Date(Math.min(...fechas));
-                const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
-                    'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-                desdeEl.textContent = `Vende desde ${MES[masAntigua.getMonth()]} ${masAntigua.getFullYear()}`;
-                desdeEl.style.display = 'block';
-            }
-        }
-
-        // 3. Contacto IGUALES a los del detalle (mismo número y mensaje)
+async function contact() {
+    // La política de Supabase decide si la sesión puede ver el teléfono.
+    const {data:sellerProfile} = await supabase.from('profiles').select('telefono').eq('id',vendedorId).maybeSingle()
         if (sellerProfile?.telefono) {
             const phoneNumber = sellerProfile.telefono.replace(/\D/g, '');
             if (whatsappEl) {
@@ -113,53 +36,77 @@ async function cargarPerfil() {
                 whatsappEl.style.display = 'flex';
             }
             if (phoneEl) {
-                phoneEl.href = `tel:${sellerProfile.telefono}`;
+                phoneEl.href = `tel:${phoneNumber}`;
                 phoneEl.style.display = 'flex';
             }
         }
-
-        // 4. Estado vacío o primera página de tarjetas
-        if (anuncios.length === 0) {
-            if (vacioEl) vacioEl.style.display = 'block';
-            if (countEl) countEl.textContent = '0 anuncios activos';
-            return;
-        }
-
-        mostrarAnuncios();
-    } catch (error) {
-        console.error('Error inesperado al cargar el perfil:', error);
-        if (vacioEl) vacioEl.style.display = 'block';
-        if (countEl) countEl.textContent = '';
-    }
 }
 
-function mostrarAnuncios() {
-    const siguiente = anuncios.slice(anunciosMostrados, anunciosMostrados + PAGE_SIZE);
-    if (gridEl && siguiente.length > 0) {
-        gridEl.insertAdjacentHTML('beforeend', siguiente.map(tarjetaAnuncioHTML).join(''));
-    }
-    anunciosMostrados += siguiente.length;
+let offset = gridEl?.querySelectorAll('.mc-card').length || 0
+const activeAds = () => supabase.from('anuncios')
+    .select(COLUMNAS_TARJETA+',imagenes(url_imagen)',{count:'exact'})
+    .eq('user_id',vendedorId).eq('activo',true)
 
-    // "Cargar más" solo si quedan anuncios por mostrar
-    if (cargarMasEl) {
-        if (anunciosMostrados < anuncios.length) {
-            cargarMasEl.style.display = 'block';
-            if (!cargarMasEl.dataset.listener) {
-                cargarMasEl.addEventListener('click', mostrarAnuncios);
-                cargarMasEl.dataset.listener = 'true';
-            }
-        } else {
-            cargarMasEl.style.display = 'none';
-        }
-    }
-
-    // Likes en las tarjetas nuevas
+async function loadPage() {
+    if (cargarMasEl.disabled) return
+    cargarMasEl.disabled = true
     try {
-        initializeAllCardLikes();
-    } catch (e) {
-        console.warn('Error inicializando likes:', e);
+        const {data,error,count} = await activeAds()
+            .order('fecha_publicacion',{ascending:false}).order('id',{ascending:false})
+            .range(offset,offset+PAGE_SIZE-1)
+        if (error) throw error
+        const ids = new Set([...gridEl.querySelectorAll('.mc-card')].map(el=>el.dataset.adId))
+        const next = data.filter(row=>!ids.has(String(row.id)))
+        gridEl.insertAdjacentHTML('beforeend',next.map(row=>tarjetaAnuncioHTML(row)).join(''))
+        offset += data.length
+        const total = count ?? offset
+        countEl.textContent = countText(total)
+        vacioEl.style.display = total ? 'none' : 'block'
+        cargarMasEl.style.display = data.length && offset < total ? 'block':'none'
+        cargarMasEl.textContent = 'Cargar más'
+        initializeAllCardLikes()
+    } catch {
+        cargarMasEl.style.display = 'block'
+        cargarMasEl.textContent = 'Reintentar carga'
+    } finally { cargarMasEl.disabled = false }
+}
+
+async function start() {
+    if (!gridEl || !validSeller(vendedorId)) return
+    cargarMasEl.addEventListener('click',loadPage)
+    contact().catch(()=>{})
+    if (gridEl.hasAttribute('data-total')) {
+        initializeAllCardLikes()
+        return
+    }
+    const {data,error} = await supabase.from('profiles').select(publicFields).eq('id',vendedorId).maybeSingle()
+    if (!data || error) {
+        nombreEl.textContent = error ? 'No se pudo cargar el perfil' : 'Vendedor no encontrado'
+        countEl.textContent = ''
+        return
+    }
+    const name = displayName(data)
+    nombreEl.textContent = name
+    tituloEl.textContent = 'Anuncios de '+name
+    avatarEl.textContent = name.trim().charAt(0).toUpperCase()
+    if (data.url_foto_perfil) {
+        const img = new Image()
+        img.alt = name
+        img.src = data.url_foto_perfil
+        avatarEl.replaceChildren(img)
+        avatarEl.classList.add('con-foto')
+    }
+    await loadPage()
+    const oldest = await supabase.from('anuncios').select('created_at').eq('user_id',vendedorId)
+        .eq('activo',true).order('created_at',{ascending:true,nullsFirst:false}).limit(1)
+    const date = since(oldest.data?.[0]?.created_at)
+    if (date) {
+        desdeEl.textContent = date
+        desdeEl.style.display = 'block'
     }
 }
+
+start()
 
 // --- Navegación de la tarjeta (misma delegación de resultados.html) ---
 // Tarjeta completa clicable; el like funciona solo; no navega si está vendida.

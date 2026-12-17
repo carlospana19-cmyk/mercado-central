@@ -4,7 +4,7 @@ fs.mkdirSync('public',{recursive:true});
 for (const item of fs.readdirSync('.', {withFileTypes:true})) {
   const name = item.name;
   if (item.isFile() && /^(robots\.txt|[\w.-]+\.(html|css|js|png|svg|ico|jpg|jpeg|webp|woff2|mp4|webmanifest))$/i.test(name)
-      && !/^(index\.html|detalle-producto\.html|resultados\.html|.*\.config\.js|.*\.test\.js)$/.test(name)) {
+      && !/^(index\.html|perfil-vendedor\.html|detalle-producto\.html|resultados\.html|.*\.config\.js|.*\.test\.js)$/.test(name)) {
     fs.copyFileSync(name,'public/'+name);
   }
 }
