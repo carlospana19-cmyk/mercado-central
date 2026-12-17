@@ -81,9 +81,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else if (path.endsWith('publicar.html')) {
         const publishModule = await loadModuleWhenNeeded('./publish-logic.js');
         publishModule.initializePublishPage();
-    } else if (path.endsWith('editar-anuncio.html')) {
+    } else if (/^\/editar-anuncio(?:\.html)?\/?$/.test(path)) {
+        const {data, error} = await supabase.auth.getUser();
+        if (error && error.name !== 'AuthSessionMissingError') {
+            const status = document.getElementById('edit-loading');
+            if (status) status.textContent = 'No se pudo comprobar tu sesión. Recarga para reintentar.';
+            return;
+        }
+        if (!data?.user) {
+            window.location.href = 'login.html?redirect=' + encodeURIComponent(window.location.pathname + window.location.search);
+            return;
+        }
         const editModule = await loadModuleWhenNeeded('./editar-anuncio-logic.js');
-        editModule.initializeEditPage();
+        editModule.initializeEditPage(data.user.id);
+        return;
     } else if (path.endsWith('perfil.html')) {
         const perfilModule = await loadModuleWhenNeeded('./perfil-logic.js');
         perfilModule.loadUserProfile();
