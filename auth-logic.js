@@ -502,7 +502,8 @@ export async function checkUserLoggedIn() {
         // Minúsculas, sin barra final ni .html; '/' solo coincide con la raíz
         const normalizePath = p => p.toLowerCase().replace(/\/+$/, '').replace(/\.html$/, '') || '/';
         const normalizedPath = normalizePath(currentPath);
-        const isPublicPage = publicPages.some(page => {
+        // Solo la tienda pública. El perfil personal sigue requiriendo sesión.
+        const isPublicPage = normalizedPath === '/perfil-vendedor' || publicPages.some(page => {
             const normalizedPage = normalizePath(page);
             return normalizedPage === '/'
                 ? normalizedPath === '/'
