@@ -2,6 +2,13 @@ import {authMode} from '../auth-routes'
 import NextDocument, {Html, Head, Main, NextScript} from 'next/document'
 
 // Fragmentos estáticos de la portada original, sin datos de usuarios.
+function SentryScripts() {
+  return <>
+      <script src="https://browser.sentry-cdn.com/11.25.0/bundle.min.js" crossOrigin="anonymous" defer />
+      <script src="/sentry-client.js" defer />
+  </>
+}
+
 export default class Document extends NextDocument {
  render() {
   const auth = authMode(this.props.__NEXT_DATA__.page)
@@ -9,8 +16,7 @@ export default class Document extends NextDocument {
     return <Html lang="es"><Head>
       <meta httpEquiv="Content-Security-Policy" content="connect-src * https://*.ingest.us.sentry.io https://*.ingest.sentry.io; default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net https://browser.sentry-cdn.com https://fonts.googleapis.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; frame-src 'self' https://wa.me; child-src 'self' https://wa.me;" />
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
-      <script src="https://browser.sentry-cdn.com/11.25.0/bundle.min.js" crossOrigin="anonymous" defer />
-      <script src="/sentry-client.js" defer />
+    <SentryScripts />
     </Head><body>
       <Main/>
       <NextScript/>
@@ -45,8 +51,7 @@ export default class Document extends NextDocument {
 <link rel="stylesheet" href="mc-tarjeta-2026.css?v=4" />
     {panel && <link rel="stylesheet" href="mc-messages.css?v=3" />}
     {seller && <link rel="stylesheet" href="mc-perfil.css?v=1" />}
-    <script src="https://browser.sentry-cdn.com/11.25.0/bundle.min.js" crossOrigin="anonymous" defer />
-    <script src="/sentry-client.js" defer />
+    <SentryScripts />
     <script src="/i18n.js?v=1" defer />
   </Head><body id={panel ? 'panel-unificado-page' : auth ? (auth === 'registro' ? 'pagina-registro' : 'pagina-login') : publish || edit || favorites || seller || detail || results ? undefined : "index-page"}>
     {!publish && !edit && !panel && !auth && !favorites && !seller && !detail && !results && <div style={{display:'contents'}} dangerouslySetInnerHTML={{__html:"\n\n    <!-- NAVBAR (componente dinámico — sin cambios) -->\n    <div id=\"navbar-container\"></div>\n\n    <!-- HERO (FASE 1-E: carrusel de 2 láminas con crossfade, paridad con la APK.\n         El carrusel aplica SOLO en el estado \"sin avisos activos\": si hero-ads.js\n         trae publicidad, los avisos reemplazan ambas láminas vía #hero-slides) -->\n    <section class=\"hero-search hero-full\">\n        <div class=\"hero-fondo-carrusel\">\n            <img class=\"hero-fondo is-activa\" src=\"mercadocentral_app/assets/images/hero-portada.jpg\" alt=\"Casa moderna en venta, portada de Mercados Central\">\n            <img class=\"hero-fondo\" src=\"mercadocentral_app/assets/images/hero-tarjetas.jpg\" alt=\"Anuncios clasificados cerca de ti, Mercados Central\">\n        </div>\n        <!-- PUBLICIDAD DEL HERO (hero-ads.js): oculto hasta que haya avisos activos -->\n        <div class=\"hero-carousel\">\n            <div class=\"hero-swiper swiper\">\n                <div class=\"swiper-wrapper\" id=\"hero-slides\"></div>\n                <div class=\"swiper-pagination\"></div>\n            </div>\n        </div>\n        <div class=\"hero-content\">\n            <div class=\"hero-text-content\">\n                <h1 class=\"hero-title-animated\" id=\"hero-titulo\">La plataforma que reúne <span class=\"highlight-text\">muchos mercados</span></h1>\n                <p class=\"hero-subtitle\">El punto de encuentro para hacer buenos negocios. Publica gratis o explora anuncios en bienes raíces, vehículos, tecnología y más.</p>\n                <div class=\"hero-acciones\">\n                    <a href=\"#products\" class=\"btn-hero-explorar\">Explorar anuncios</a>\n                    <a href=\"publicar.html\" class=\"btn-hero-publicar\">Publicar gratis</a>\n                </div>\n            </div>\n        </div>\n    </section>\n\n    <!-- CATEGORÍAS (FASE 2: grid de iconos con categorías reales, las llena categorias-home.js) -->\n    <section class=\"categories-section\">\n        <div id=\"categorias-grid\" class=\"categorias-grid\" aria-label=\"Categorías del sitio\"></div>\n    </section>\n\n\n    <!-- ANUNCIOS -->\n    "}}/>}
