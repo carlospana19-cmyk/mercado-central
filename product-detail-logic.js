@@ -1,3 +1,4 @@
+import {COLUMNAS_DETALLE, galleryMarkup} from './detail-public.js';
 import { supabase } from './supabase-client.js';
 import { ReviewModal, hasUserReviewedSeller, getSellerReviews, getSellerReviewStats, generateReviewStatsHTML, generateReviewHTML } from './reviews-logic.js';
 import { initDetailChatForm } from './chat-logic.js';
@@ -30,11 +31,7 @@ function waitForGoogleMaps() {
 // latitude/longitude/latitud/longitud, embedding, contact_*, creditos_ia_* ni *_ia:
 // el mapa sale de la vista vw_mapa_anuncio (coordenadas aproximadas, ~110 m).
 // NO geocodificar en el cliente a partir de la dirección.
-const COLUMNAS_DETALLE = [
-    'id', 'user_id', 'titulo', 'descripcion', 'precio', 'provincia', 'distrito', 'ubicacion',
-    'url_portada', 'url_galeria', 'url_video', 'atributos_clave', 'fecha_publicacion', 'visitas',
-    'is_sold'
-].join(', ');
+
 
 // ============================================
 // FUNCIÓN: Cargar mapa de solo lectura en detalle del producto
@@ -216,6 +213,7 @@ const convertToFullUrl = (imagePath) => {
 // product-detail-logic.js (VERSIÓN CON GALERÍA Y MEJOR MANEJO DE ERRORES)
 
 document.addEventListener('DOMContentLoaded', async () => {
+    if (document.getElementById('detail-unavailable')) return;
     var _id = new URLSearchParams(location.search).get('id');
     if (_id) document.getElementById('mc-canonical').href =
       'https://www.mercadoscentral.com/detalle-producto.html?id=' + encodeURIComponent(_id);
@@ -244,7 +242,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         console.log('🔔 Inside try block');
         // Primero cargar el anuncio
         console.log('Cargando anuncio con ID:', adId);
-        const { data: ad, error: adError } = await supabase
+        const seed = JSON.parse(document.getElementById('__NEXT_DATA__')?.textContent || '{}').props?.pageProps;
+        const seeded = seed?.ad && String(seed.ad.id) === adId;
+        const { data: ad, error: adError } = seeded ? {data:seed.ad} : await supabase
             .from('anuncios')
             .select(COLUMNAS_DETALLE)
             .eq('id', adId)
@@ -270,7 +270,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         console.log("🟢 [Detail] Keys del objeto ad:", Object.keys(ad));
         
         // Procesar imágenes: Usar url_galeria como fuente principal (la tabla imagenes puede fallar)
-        let galleryImages = [];
+        let galleryImages = seeded ? seed.images : [];
+        if (!seeded) {
         
         // PRIORIDAD 1: url_galeria (array de strings - fuente principal)
         if (ad.url_galeria) {
@@ -296,6 +297,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         // (RPC security-definer: con RLS activado, un visitante anónimo ya
         //  no puede hacer UPDATE directo sobre anuncios; el incremento lo
         //  hace la función mc_incrementar_visitas del lado del servidor).
+        }
         try {
             const { error: updateError } = await supabase
                 .rpc('mc_incrementar_visitas', { p_anuncio_id: adId });
@@ -499,33 +501,9 @@ async function displayProductDetails(ad, openChat = false, galleryImages = []) {
 
     if (galleryImages.length > 0) {
         const galleryWrapper = document.getElementById('gallery-wrapper');
-        const tieneVarias = galleryImages.length >= 2;
-        const badgeConteo = tieneVarias
-            ? `<span class="mc-foto-conteo"><i class="fas fa-camera" aria-hidden="true"></i> ${galleryImages.length}</span>`
-            : '';
-        const btnAmpliar = `<button type="button" class="btn-ampliar" title="Ver en grande"><i class="fas fa-expand" aria-hidden="true"></i></button>`;
-
-        let galleryHTML = `
-            <div class="gallery-main">
-                ${badgeConteo}
-                <img id="main-product-image" src="${escaparHtml(galleryImages[0])}" alt="${escaparHtml(ad.titulo)}" loading="eager" onerror="this.src='${FOTO_RESPALDO}'">
-                ${btnAmpliar}
-            </div>
-        `;
-
-        if (tieneVarias) {
-            galleryHTML += `
-                <div class="gallery-thumbnails">
-                    ${galleryImages.map((img, index) => `
-                        <button type="button" class="thumbnail ${index === 0 ? 'active' : ''}" data-index="${index}">
-                            <img src="${escaparHtml(img)}" alt="Miniatura ${index + 1}" loading="lazy" onerror="this.src='${FOTO_RESPALDO}'">
-                        </button>
-                    `).join('')}
-                </div>
-            `;
+        if (!galleryWrapper.querySelector('#main-product-image')) {
+            galleryWrapper.innerHTML = galleryMarkup(ad, galleryImages);
         }
-
-        galleryWrapper.innerHTML = galleryHTML;
 
         const mainImageElement = document.getElementById('main-product-image');
         mainImageElement.style.transition = 'opacity 0.2s ease';

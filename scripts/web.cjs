@@ -4,7 +4,7 @@ fs.mkdirSync('public',{recursive:true});
 for (const item of fs.readdirSync('.', {withFileTypes:true})) {
   const name = item.name;
   if (item.isFile() && /^(robots\.txt|[\w.-]+\.(html|css|js|png|svg|ico|jpg|jpeg|webp|woff2|mp4|webmanifest))$/i.test(name)
-      && !/^(index\.html|resultados\.html|.*\.config\.js|.*\.test\.js)$/.test(name)) {
+      && !/^(index\.html|detalle-producto\.html|resultados\.html|.*\.config\.js|.*\.test\.js)$/.test(name)) {
     fs.copyFileSync(name,'public/'+name);
   }
 }
@@ -24,3 +24,10 @@ const template = fs.readFileSync('resultados.html','utf8').split('<body>')[1].sp
   .replace(/<script[^]*?<\/script>/g,'').trim()
 fs.writeFileSync('results-shell.json', JSON.stringify(template))
 if (!template.includes('<!-- Los resultados se insertan aquí con JavaScript -->')) throw Error('Falta el punto de inserción de resultados')
+
+const detail = fs.readFileSync('detalle-producto.html','utf8').split('<body>')[1].split('</body>')[0]
+  .replace(/<script[^]*?<\/script>/g,'').trim()
+for (const id of ['product-name','product-price','gallery-wrapper','seller-line','product-description']) {
+  if (!detail.includes('id="'+id+'"')) throw Error('Falta elemento: '+id)
+}
+fs.writeFileSync('detail-shell.json', JSON.stringify(detail))
