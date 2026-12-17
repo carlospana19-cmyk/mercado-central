@@ -1,3 +1,4 @@
+import {authMode} from './auth-routes.js';
 // main.js - VERSIÓN OPTIMIZADA CON LAZY LOADING
 
 import { supabase } from './supabase-client.js';
@@ -68,7 +69,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         updateUIBasedOnAuthState();
     });
 
-    const path = window.location.pathname;
+    const route = authMode(window.location.pathname);
+    const path = route ? route + '.html' : window.location.pathname;
 
     if (path.endsWith('/') || path.endsWith('index.html')) {
         const homeModule = await loadModuleWhenNeeded('./home-logic.js');
