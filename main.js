@@ -72,15 +72,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     const route = authMode(window.location.pathname);
     const path = route ? route + '.html' : window.location.pathname;
 
+    if (/^\/publicar(?:\.html)?\/?$/.test(path)) {
+        const publishModule = await loadModuleWhenNeeded('./publish-logic.js');
+        await publishModule.initializePublishPage();
+        return;
+    }
+
     if (path.endsWith('/') || path.endsWith('index.html')) {
         const homeModule = await loadModuleWhenNeeded('./home-logic.js');
         const searchModule = await loadModuleWhenNeeded('./home-search.js');
         homeModule.initializeHomePage();
         await searchModule.loadSearchCategories();
         searchModule.initializeSearchButton();
-    } else if (path.endsWith('publicar.html')) {
-        const publishModule = await loadModuleWhenNeeded('./publish-logic.js');
-        publishModule.initializePublishPage();
+
     } else if (/^\/editar-anuncio(?:\.html)?\/?$/.test(path)) {
         const {data, error} = await supabase.auth.getUser();
         if (error && error.name !== 'AuthSessionMissingError') {
