@@ -1,6 +1,6 @@
 {
   "framework": "nextjs",
-  "buildCommand": "node -e \"const fs=require('fs'),l=require('./package-lock.json');if(Object.values(l.packages).every(p=>!p.resolved||p.resolved.startsWith('https://registry.npmjs.org/')))JSON.stringify(l).match(/.{1,800}/g).forEach((s,i)=>console.log('LOCK_WEB_'+i+':'+s))\" && npm run build",
+  "buildCommand": "npm run build",
   "headers": [
     {
       "source": "/(.*)",
@@ -11,6 +11,5 @@
         }
       ]
     }
-  ],
-  "installCommand": "npm install --package-lock-only --ignore-scripts && npm ci"
+  ]
 }
