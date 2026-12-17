@@ -87,7 +87,10 @@ export function initializeHomePage() {
         try {
             // ✅ CARGAR SOLO ANUNCIOS DESTACADOS PARA LA PÁGINA PRINCIPAL
             // Solo mostramos anuncios Destacados en la sección Recién Agregado
-            let { data: premiumAds, error: premiumError } = await supabase
+            // Next entrega la primera consulta pública en la respuesta inicial.
+            const seed = JSON.parse(document.getElementById('__NEXT_DATA__')?.textContent || '{}').props?.pageProps?.ads;
+            let { data: premiumAds, error: premiumError } = Array.isArray(seed) && seed.length
+                ? { data: seed, error: null } : await supabase
                 .from('anuncios')
                 .select(`${COLUMNAS_TARJETA}, imagenes(url_imagen), profiles(id, nombre_negocio, url_foto_perfil, nombre_completo)`)
                 .eq('activo', true)
