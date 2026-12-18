@@ -17,7 +17,7 @@ class HeroBanner extends StatefulWidget {
   /// CTA "Explorar anuncios" de la lámina 1: abre el listado de anuncios.
   final VoidCallback onExplorarAnuncios;
 
-  /// CTA "Publicar gratis" (ambas láminas): lleva a la pestaña Publicar.
+  /// CTA "Publicar gratis" (primera lámina): lleva a la pestaña Publicar.
   final VoidCallback onPublicarGratis;
 
   @override
@@ -272,8 +272,20 @@ class _HeroBannerState extends State<HeroBanner> {
                   ),
                 ),
               ],
-              const SizedBox(height: 10),
-              Wrap(spacing: 8, runSpacing: 6, children: _ctasDeLamina(index)),
+              if (index == 0) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    _ctaSecundario(
+                      'Explorar anuncios',
+                      widget.onExplorarAnuncios,
+                    ),
+                    _ctaPrimario('Publicar gratis', widget.onPublicarGratis),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -313,15 +325,6 @@ class _HeroBannerState extends State<HeroBanner> {
       style: base,
     );
   }
-
-  /// CTAs propios de cada lámina local: la 1 lleva dos, la 2 solo uno.
-  List<Widget> _ctasDeLamina(int index) => switch (index) {
-        0 => [
-            _ctaSecundario('Explorar anuncios', widget.onExplorarAnuncios),
-            _ctaPrimario('Publicar gratis', widget.onPublicarGratis),
-          ],
-        _ => [_ctaPrimario('Publicar gratis', widget.onPublicarGratis)],
-      };
 
   Widget _ctaPrimario(String texto, VoidCallback onTap) {
     return ElevatedButton(
