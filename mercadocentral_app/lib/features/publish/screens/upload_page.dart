@@ -1,3 +1,4 @@
+import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -84,7 +85,7 @@ class _UploadPageState extends State<UploadPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('¡Anuncio publicado con éxito! 🚀'),
+          content: AppText('¡Anuncio publicado con éxito! 🚀', "Your listing was posted! 🚀"),
           backgroundColor: Colors.green,
         ),
       );
@@ -121,7 +122,7 @@ class _UploadPageState extends State<UploadPage> {
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
-        title: const Text('Publicar Anuncio',
+        title: const AppText('Publicar Anuncio', "Post a listing",
             style: TextStyle(fontWeight: FontWeight.bold, color: Colors.black)),
         backgroundColor: Colors.white,
         elevation: 0.5,
@@ -137,7 +138,7 @@ class _UploadPageState extends State<UploadPage> {
                 children: [
                   CircularProgressIndicator(color: Mc.naranja),
                   SizedBox(height: 20),
-                  Text('Subiendo fotos y publicando anuncio...',
+                  AppText('Subiendo fotos y publicando anuncio...', "Uploading photos and posting your listing…",
                       style: TextStyle(
                           fontWeight: FontWeight.bold, color: Colors.blueGrey)),
                 ],
@@ -168,7 +169,9 @@ class _UploadPageState extends State<UploadPage> {
                             ),
                             onPressed: details.onStepContinue,
                             child: Text(
-                                isLastStep ? 'PUBLICAR ANUNCIO' : 'CONTINUAR',
+                                isLastStep
+                                    ? context.tr('PUBLICAR ANUNCIO', 'POST LISTING')
+                                    : context.tr('CONTINUAR', 'CONTINUE'),
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                     color: Colors.white,
@@ -182,7 +185,7 @@ class _UploadPageState extends State<UploadPage> {
                               style: OutlinedButton.styleFrom(
                                   minimumSize: const Size(0, 50)),
                               onPressed: details.onStepCancel,
-                              child: const Text('VOLVER',
+                              child: const AppText('VOLVER', "BACK",
                                   style: TextStyle(color: Colors.grey)),
                             ),
                           ),
@@ -213,7 +216,7 @@ class _UploadPageState extends State<UploadPage> {
                 },
                 steps: [
                   Step(
-                    title: const Text('Planes', style: TextStyle(fontSize: 12)),
+                    title: const AppText('Planes', "Plans", style: TextStyle(fontSize: 12)),
                     content: PlanSelectionStep(
                       selectedPlan: _selectedPlan,
                       onPlanSelected: (plan) => setState(() {
@@ -232,7 +235,7 @@ class _UploadPageState extends State<UploadPage> {
                   ),
                   Step(
                     title:
-                        const Text('Detalles', style: TextStyle(fontSize: 12)),
+                        const AppText('Detalles', "Details", style: TextStyle(fontSize: 12)),
                     content: DetailsFormStep(
                       formData: _adData,
                       onDataChanged: () {},
@@ -245,7 +248,7 @@ class _UploadPageState extends State<UploadPage> {
                         : StepState.indexed,
                   ),
                   Step(
-                    title: const Text('Fotos', style: TextStyle(fontSize: 12)),
+                    title: const AppText('Fotos', "Photos", style: TextStyle(fontSize: 12)),
                     content: PhotoUploadStep(
                       images: _selectedImages,
                       maxImages: _maxPhotos,

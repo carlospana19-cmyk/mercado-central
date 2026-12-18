@@ -1,3 +1,4 @@
+import 'package:mercadocentral_app/core/l10n/app_language.dart';
 // Archivo: lib/features/search/screens/all_categories_page.dart
 import 'package:flutter/material.dart';
 import 'package:mercadocentral_app/theme/mc_colores.dart';
@@ -11,7 +12,7 @@ class AllCategoriesPage extends StatelessWidget {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Todas las Categorías',
+        title: const AppText('Todas las Categorías', "All categories",
             style: TextStyle(color: Colors.black87)),
         backgroundColor: Colors.white,
         elevation: 1, // Leve sombra

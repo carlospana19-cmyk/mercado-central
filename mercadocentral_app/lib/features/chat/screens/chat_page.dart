@@ -1,3 +1,4 @@
+import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -464,7 +465,7 @@ class _ChatPageState extends State<ChatPage> with WidgetsBindingObserver {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F7F7),
       appBar: AppBar(
-        title: const Text('Mis chats'),
+        title: const AppText('Mis chats', "My chats"),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
         elevation: 0,
@@ -685,17 +686,17 @@ class _ChatConversationPageState extends State<ChatConversationPage>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('¿Eliminar mensaje?'),
-        content: const Text('Se eliminará para todos los participantes.'),
+        title: const AppText('¿Eliminar mensaje?', "Delete message?"),
+        content: const AppText('Se eliminará para todos los participantes.', "This message will be deleted for everyone."),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
+            child: const AppText('Cancelar', "Cancel"),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Eliminar para todos'),
+            child: const AppText('Eliminar para todos', "Delete for everyone"),
           ),
         ],
       ),
@@ -727,19 +728,19 @@ class _ChatConversationPageState extends State<ChatConversationPage>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Eliminar conversación'),
+        title: const AppText('Eliminar conversación', "Delete conversation"),
         content: const Text(
           'Se borrará toda la conversación para los dos. ¿Continuar?',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
+            child: const AppText('Cancelar', "Cancel"),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('Eliminar'),
+            child: const AppText('Eliminar', "Delete"),
           ),
         ],
       ),
@@ -1077,7 +1078,7 @@ class _ChatEmptyState extends StatelessWidget {
                     TextButton.icon(
                       onPressed: onRetry,
                       icon: const Icon(Icons.refresh),
-                      label: const Text('Reintentar'),
+                      label: const AppText('Reintentar', "Try again"),
                     ),
                   ],
                 ],

@@ -1,3 +1,4 @@
+import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -67,8 +68,8 @@ class _PhotoUploadStepState extends State<PhotoUploadStep> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Fotos de tu anuncio',
+        const AppText(
+          'Fotos de tu anuncio', "Listing photos",
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
@@ -77,7 +78,10 @@ class _PhotoUploadStepState extends State<PhotoUploadStep> {
         ),
         const SizedBox(height: 5),
         Text(
-          'La primera foto es la portada. ${widget.images.length}/${widget.maxImages} fotos.',
+          context.tr(
+            'La primera foto es la portada. ${widget.images.length}/${widget.maxImages} fotos.',
+            'The first photo is the cover. ${widget.images.length}/${widget.maxImages} photos.',
+          ),
           style: const TextStyle(color: Mc.grisSuave),
         ),
         const SizedBox(height: 20),
@@ -89,8 +93,8 @@ class _PhotoUploadStepState extends State<PhotoUploadStep> {
               child: ElevatedButton.icon(
                 onPressed: () => _pickImage(ImageSource.camera),
                 icon: const Icon(Icons.camera_alt, color: Colors.white),
-                label: const Text(
-                  'CÁMARA',
+                label: const AppText(
+                  'CÁMARA', "CAMERA",
                   style: TextStyle(color: Colors.white),
                 ),
                 style: ElevatedButton.styleFrom(
@@ -104,8 +108,8 @@ class _PhotoUploadStepState extends State<PhotoUploadStep> {
               child: OutlinedButton.icon(
                 onPressed: () => _pickImage(ImageSource.gallery),
                 icon: const Icon(Icons.photo_library, color: Mc.naranja),
-                label: const Text(
-                  'GALERÍA',
+                label: const AppText(
+                  'GALERÍA', "GALLERY",
                   style: TextStyle(color: Mc.naranja),
                 ),
                 style: OutlinedButton.styleFrom(
@@ -139,8 +143,8 @@ class _PhotoUploadStepState extends State<PhotoUploadStep> {
                   color: Colors.grey,
                 ),
                 SizedBox(height: 10),
-                Text(
-                  'Aún no has seleccionado fotos',
+                AppText(
+                  'Aún no has seleccionado fotos', "You haven’t selected any photos yet",
                   style: TextStyle(color: Colors.grey),
                 ),
               ],

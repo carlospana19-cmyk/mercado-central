@@ -1,3 +1,4 @@
+import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../features/planes/plan_limits.dart';
@@ -35,44 +36,66 @@ const _planColors = {
   'premium': Color(0xFF6B7280),
   'destacado': Color(0xFFF5B301),
 };
-const _planStaticBenefits = {
-  'free': ['Chat directo con compradores', 'Publica en minutos'],
-  'basico': ['Insignia bronce en tu anuncio', 'Prioridad sobre anuncios gratis'],
-  'premium': [
-    'Insignia plateada en tu anuncio',
-    'Prioridad alta en resultados',
-  ],
-  'destacado': [
-    'Tu anuncio en la portada principal',
-    'Insignia dorada verificada',
-    'Máxima prioridad en búsquedas',
-  ],
-};
-
-/// Lista de planes ordenada por prioridad (free → destacado), generada
-/// desde PlanLimits: precios, fotos, IA, video y vigencia de la web.
-final List<_PlanInfo> _plans = [
-  for (final entry in PlanLimits.planes.entries)
-    _PlanInfo(
-      id: entry.key,
-      title: (entry.value['label'] as String? ?? entry.key).toUpperCase(),
-      price: '\$${(entry.value['price'] as int? ?? 0).toStringAsFixed(2)}',
-      badge: _planBadges[entry.key],
-      color: _planColors[entry.key] ?? Mc.grisSuave,
-      benefits: [
-        if (entry.key == 'free')
-          'Vigencia de ${entry.value['vigenciaDias']} días',
-        // Fotos: tope del plan (AppConfig.js maxFotos).
-        'Hasta ${entry.value['maxFotos']} fotos por anuncio',
-        // IA: créditos de optimización por anuncio (publish-logic.js).
-        if ((entry.value['limiteIA'] as int? ?? 0) > 0)
-          '${entry.value['limiteIA']} optimización${entry.value['limiteIA'] == 1 ? '' : 'es'} con IA',
-        // Video: solo donde la web lo permite (publicar.html video-block).
-        if (entry.value['hasVideo'] == true) '1 video HD',
-        ..._planStaticBenefits[entry.key] ?? const <String>[],
-      ],
-    ),
-];
+List<_PlanInfo> _plansFor(BuildContext context) {
+  final benefits = {
+    'free': [
+      context.tr('Chat directo con compradores', 'Chat directly with buyers'),
+      context.tr('Publica en minutos', 'Post in minutes'),
+    ],
+    'basico': [
+      context.tr('Insignia bronce en tu anuncio', 'Bronze badge on your listing'),
+      context.tr('Prioridad sobre anuncios gratis', 'Priority over free listings'),
+    ],
+    'premium': [
+      context.tr('Insignia plateada en tu anuncio', 'Silver badge on your listing'),
+      context.tr('Prioridad alta en resultados', 'High priority in search results'),
+    ],
+    'destacado': [
+      context.tr('Tu anuncio en la portada principal', 'Your listing on the homepage'),
+      context.tr('Insignia dorada verificada', 'Verified gold badge'),
+      context.tr('Máxima prioridad en búsquedas', 'Top priority in search results'),
+    ],
+  };
+  const englishTitles = {
+    'free': 'FREE', 'basico': 'BASIC', 'premium': 'PREMIUM', 'destacado': 'FEATURED',
+  };
+  const englishBadges = {
+    'basico': 'RECOMMENDED', 'premium': 'POPULAR', 'destacado': 'BEST SELLER',
+  };
+  return [
+    for (final entry in PlanLimits.planes.entries)
+      _PlanInfo(
+        id: entry.key,
+        title: context.tr(
+          (entry.value['label'] as String? ?? entry.key).toUpperCase(),
+          englishTitles[entry.key] ?? entry.key.toUpperCase(),
+        ),
+        badge: _planBadges.containsKey(entry.key)
+            ? context.tr(_planBadges[entry.key]!, englishBadges[entry.key]!)
+            : null,
+        price: '\$${(entry.value['price'] as int? ?? 0).toStringAsFixed(2)}',
+        color: _planColors[entry.key] ?? Mc.grisSuave,
+        benefits: [
+          if (entry.key == 'free')
+            context.tr(
+              'Vigencia de ${entry.value['vigenciaDias']} días',
+              'Valid for ${entry.value['vigenciaDias']} days',
+            ),
+          context.tr(
+            'Hasta ${entry.value['maxFotos']} fotos por anuncio',
+            'Up to ${entry.value['maxFotos']} photos per listing',
+          ),
+          if ((entry.value['limiteIA'] as int? ?? 0) > 0)
+            context.tr(
+              '${entry.value['limiteIA']} optimización${entry.value['limiteIA'] == 1 ? '' : 'es'} con IA',
+              '${entry.value['limiteIA']} AI optimization${entry.value['limiteIA'] == 1 ? '' : 's'}',
+            ),
+          if (entry.value['hasVideo'] == true) context.tr('1 video HD', '1 HD video'),
+          ...benefits[entry.key] ?? const <String>[],
+        ],
+      ),
+  ];
+}
 
 class PlanSelectionStep extends StatefulWidget {
   final String selectedPlan;
@@ -164,8 +187,8 @@ class _PlanSelectionStepState extends State<PlanSelectionStep> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Elige tu plan de publicación',
+        const AppText(
+          'Elige tu plan de publicación', "Choose a listing plan",
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.bold,
@@ -173,7 +196,7 @@ class _PlanSelectionStepState extends State<PlanSelectionStep> {
           ),
         ),
         const SizedBox(height: 16),
-        for (final plan in _plans) _buildPlanCard(plan),
+        for (final plan in _plansFor(context)) _buildPlanCard(plan),
       ],
     );
   }
@@ -273,7 +296,10 @@ class _PlanSelectionStepState extends State<PlanSelectionStep> {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 4),
                           child: Text(
-                            '${PlanLimits.vigenciaDiasFor(plan.id)} días',
+                            context.tr(
+                              '${PlanLimits.vigenciaDiasFor(plan.id)} días',
+                              '${PlanLimits.vigenciaDiasFor(plan.id)} days',
+                            ),
                             style: const TextStyle(color: Mc.grisSuave),
                           ),
                         ),
@@ -346,7 +372,7 @@ class _PlanSelectionStepState extends State<PlanSelectionStep> {
                                     color: Mc.naranja,
                                   ),
                                 )
-                              : const Text('Aplicar'),
+                              : const AppText('Aplicar', "Apply"),
                         ),
                       ],
                     ),

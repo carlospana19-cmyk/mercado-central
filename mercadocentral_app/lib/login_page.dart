@@ -1,3 +1,4 @@
+import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -128,7 +129,7 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
     if (email.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Escribe tu correo para recuperar la contraseña'),
+            content: AppText('Escribe tu correo para recuperar la contraseña', "Enter your email to reset your password"),
             backgroundColor: Colors.orange),
       );
       return;
@@ -138,7 +139,7 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-              content: Text('Te enviamos el enlace de recuperación'),
+              content: AppText('Te enviamos el enlace de recuperación', "We sent you a password reset link"),
               backgroundColor: Colors.green),
         );
       }
@@ -197,7 +198,7 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
         });
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('El ingreso no se completó, intenta de nuevo'),
+            content: AppText('El ingreso no se completó, intenta de nuevo', "Sign-in failed. Please try again"),
           ),
         );
       }
@@ -229,8 +230,8 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
             children: [
               CircularProgressIndicator(color: Mc.naranja),
               SizedBox(height: 16),
-              Text(
-                'Ingresando…',
+              AppText(
+                'Ingresando…', "Signing in…",
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
@@ -267,8 +268,8 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
                         ),
                       ),
                       const SizedBox(height: 24),
-                      const Text(
-                        'Bienvenido',
+                      const AppText(
+                        'Bienvenido', "Welcome",
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 28,
@@ -277,8 +278,8 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'Tu plataforma de clasificados',
+                      const AppText(
+                        'Tu plataforma de clasificados', "Your online marketplace",
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 14, color: Mc.grisSuave),
                       ),
@@ -287,7 +288,7 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
                         controller: _emailController,
                         keyboardType: TextInputType.emailAddress,
                         decoration: InputDecoration(
-                          labelText: 'Correo electrónico',
+                          labelText: context.tr('Correo electrónico', 'Email'),
                           prefixIcon: const Icon(Icons.mail_outline),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -305,7 +306,7 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
                         controller: _passwordController,
                         obscureText: _obscurePassword,
                         decoration: InputDecoration(
-                          labelText: 'Contraseña',
+                          labelText: context.tr('Contraseña', 'Password'),
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
                             icon: Icon(
@@ -341,8 +342,8 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
                             borderRadius: BorderRadius.circular(26),
                           ),
                         ),
-                        child: const Text(
-                          'Entrar',
+                        child: const AppText(
+                          'Entrar', "Sign in",
                           style: TextStyle(
                               fontSize: 16, fontWeight: FontWeight.w600),
                         ),
@@ -369,8 +370,8 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
                           width: 20,
                           height: 20,
                         ),
-                        label: const Text(
-                          'Continuar con Google',
+                        label: const AppText(
+                          'Continuar con Google', "Continue with Google",
                           style: TextStyle(
                             color: Color(0xFF3C4043),
                             fontWeight: FontWeight.w600,
@@ -387,8 +388,8 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
                       const SizedBox(height: 16),
                       TextButton(
                         onPressed: _resetPassword,
-                        child: const Text(
-                          '¿Olvidaste tu contraseña?',
+                        child: const AppText(
+                          '¿Olvidaste tu contraseña?', "Forgot your password?",
                           style: TextStyle(
                             color: Mc.naranja,
                             fontWeight: FontWeight.w600,
@@ -397,8 +398,8 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
                       ),
                       TextButton(
                         onPressed: _signUp,
-                        child: const Text(
-                          'Regístrate',
+                        child: const AppText(
+                          'Regístrate', "Sign up",
                           style: TextStyle(
                             color: Mc.naranja,
                             fontWeight: FontWeight.w600,
@@ -414,8 +415,8 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
                           TextButton(
                             onPressed: () => Enlaces.abrirWeb(
                                 context, AppConfig.urlTerminos),
-                            child: const Text(
-                              'Términos y Condiciones',
+                            child: const AppText(
+                              'Términos y Condiciones', "Terms and conditions",
                               style:
                                   TextStyle(color: Mc.grisSuave, fontSize: 12),
                             ),
@@ -426,8 +427,8 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
                           TextButton(
                             onPressed: () => Enlaces.abrirWeb(
                                 context, AppConfig.urlPrivacidad),
-                            child: const Text(
-                              'Política de Privacidad',
+                            child: const AppText(
+                              'Política de Privacidad', "Privacy policy",
                               style:
                                   TextStyle(color: Mc.grisSuave, fontSize: 12),
                             ),

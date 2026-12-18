@@ -1,3 +1,4 @@
+import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -371,9 +372,9 @@ class _DetailsFormStepState extends State<DetailsFormStep> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _section(Icons.sell_outlined, 'Clasificación y lugar'),
+        _section(Icons.sell_outlined, context.tr('Clasificación y lugar', "Category and location")),
         DropdownButtonFormField<String>(
-          decoration: _decoration('Categoría principal *'),
+          decoration: _decoration(context.tr('Categoría principal *', "Main category *")),
           isExpanded: true,
           initialValue: cat,
           items: fullCategoryCatalog
@@ -390,7 +391,7 @@ class _DetailsFormStepState extends State<DetailsFormStep> {
         ),
         const SizedBox(height: 14),
         DropdownButtonFormField<String>(
-          decoration: _decoration('Subcategoría'),
+          decoration: _decoration(context.tr('Subcategoría', "Subcategory")),
           isExpanded: true,
           initialValue: subcategories.contains(sub) ? sub : null,
           items: subcategories
@@ -428,18 +429,18 @@ class _DetailsFormStepState extends State<DetailsFormStep> {
           ),
         ],
         const SizedBox(height: 14),
-        _section(Icons.edit_note, 'Información del anuncio'),
+        _section(Icons.edit_note, context.tr('Información del anuncio', "Listing information")),
         TextFormField(
           controller: _titleController,
           decoration: _decoration(
-            'Título del anuncio *',
+            context.tr('Título del anuncio *', "Listing title *"),
             // Placeholder dinámico según categoría/subcategoría
             // (espejo de publish-logic.js L1585-L1604 de la web). Sin
             // categoría muestra el placeholder estático de publicar.html.
             hint: EsquemaCategorias.tituloPlaceholder(
                 cat ?? '', subcatActual),
             // Texto de ayuda bajo el campo (espejo del .help-text web).
-            helper: 'Mínimo 10 caracteres, máximo 60',
+            helper: context.tr('Mínimo 10 caracteres, máximo 60', "10 to 60 characters"),
           ),
           maxLength: 60,
           onChanged: (val) => _updateField('titulo', val),
@@ -447,7 +448,7 @@ class _DetailsFormStepState extends State<DetailsFormStep> {
         const SizedBox(height: 8),
         TextFormField(
           decoration:
-              _decoration('Precio (USD) *', hint: '15000', prefix: '\$ '),
+              _decoration(context.tr('Precio (USD) *', "Price (USD) *"), hint: '15000', prefix: '\$ '),
           keyboardType: TextInputType.number,
           initialValue: widget.formData['precio']?.toString(),
           onChanged: (val) => _updateField('precio', val),
@@ -456,8 +457,8 @@ class _DetailsFormStepState extends State<DetailsFormStep> {
         TextFormField(
           controller: _descController,
           decoration: _decoration(
-            'Descripción *',
-            hint: 'Describe las características, estado, mantenimiento, etc.',
+            context.tr('Descripción *', "Description *"),
+            hint: context.tr('Describe las características, estado, mantenimiento, etc.', "Describe features, condition, maintenance and other details."),
           ),
           maxLines: 6,
           maxLength: 1000,
@@ -484,7 +485,7 @@ class _DetailsFormStepState extends State<DetailsFormStep> {
                         ),
                       )
                     : const Icon(Icons.auto_awesome, size: 16),
-                label: const Text('Optimizar con IA'),
+                label: const AppText('Optimizar con IA', "Optimize with AI"),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF7C3AED),
                   foregroundColor: Colors.white,
@@ -528,7 +529,7 @@ class _DetailsFormStepState extends State<DetailsFormStep> {
           const SizedBox(height: 14),
           TextFormField(
             decoration: _decoration(
-              'URL de Video (Youtube o Vimeo)',
+              context.tr('URL de Video (Youtube o Vimeo)', "Video URL (YouTube or Vimeo)"),
               hint: 'https://www.youtube.com/watch?v=...',
             ),
             initialValue: widget.formData['url_video']?.toString(),
@@ -536,8 +537,8 @@ class _DetailsFormStepState extends State<DetailsFormStep> {
           ),
           const Padding(
             padding: EdgeInsets.only(top: 4),
-            child: Text(
-              'Añade un vídeo de hasta 60 segundos para el carrusel.',
+            child: AppText(
+              'Añade un vídeo de hasta 60 segundos para el carrusel.', "Add a video up to 60 seconds long.",
               style: TextStyle(fontSize: 12, color: Mc.grisSuave),
             ),
           ),
@@ -554,15 +555,15 @@ class _DetailsFormStepState extends State<DetailsFormStep> {
             campos,
           ),
         const Divider(),
-        _section(Icons.account_circle_outlined, 'Información de contacto'),
+        _section(Icons.account_circle_outlined, context.tr('Información de contacto', "Contact information")),
         TextFormField(
-          decoration: _decoration('Tu nombre'),
+          decoration: _decoration(context.tr('Tu nombre', "Your name")),
           initialValue: widget.formData['contact_name'],
           onChanged: (val) => _updateField('contact_name', val),
         ),
         const SizedBox(height: 14),
         TextFormField(
-          decoration: _decoration('Tu correo electrónico'),
+          decoration: _decoration(context.tr('Tu correo electrónico', "Your email")),
           initialValue: _email,
           readOnly: true,
           enabled: false,
@@ -570,7 +571,7 @@ class _DetailsFormStepState extends State<DetailsFormStep> {
         const SizedBox(height: 14),
         TextFormField(
           decoration:
-              _decoration('Tu teléfono (WhatsApp)', hint: 'Ej: 6677-8899'),
+              _decoration(context.tr('Tu teléfono (WhatsApp)', "Your phone (WhatsApp)"), hint: context.tr('Ej: 6677-8899', "Example: 6677-8899")),
           keyboardType: TextInputType.phone,
           initialValue: widget.formData['contact_phone'],
           onChanged: (val) => _updateField('contact_phone', val),
@@ -582,8 +583,8 @@ class _DetailsFormStepState extends State<DetailsFormStep> {
           activeColor: Mc.naranja,
           value: widget.formData['terms'] == true,
           onChanged: (v) => _updateField('terms', v ?? false),
-          title: const Text(
-            'Acepto los términos y condiciones de publicación',
+          title: const AppText(
+            'Acepto los términos y condiciones de publicación', "I accept the listing terms and conditions",
             style: TextStyle(fontSize: 14),
           ),
         ),

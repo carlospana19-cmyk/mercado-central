@@ -1,6 +1,8 @@
+import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -18,6 +20,11 @@ void main() {
 
 Future<bool> _initializeApp() async {
   await initializeDateFormatting('es', null);
+  try {
+    await AppLanguage.instance.restore();
+  } on Exception catch (error) {
+    debugPrint('Could not restore app language: $error');
+  }
   await Supabase.initialize(
     url: AppConfig.supabaseUrl,
     anonKey: AppConfig.supabaseAnonKey,
@@ -166,22 +173,28 @@ class _MercadoCentralAppState extends State<MercadoCentralApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: AppConfig.appTitle,
-      navigatorKey: _navigatorKey,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Mc.naranja),
-        useMaterial3: true,
+    return ListenableBuilder(
+      listenable: AppLanguage.instance,
+      builder: (context, child) => MaterialApp(
+        locale: AppLanguage.instance.locale,
+        supportedLocales: appLocales,
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        debugShowCheckedModeBanner: false,
+        title: AppConfig.appTitle,
+        navigatorKey: _navigatorKey,
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: Mc.naranja),
+          useMaterial3: true,
+        ),
+        navigatorObservers: [_routeTracker],
+        // Auth gate: con sesión vigente la app abre directo en Home.
+        initialRoute: widget.startAtHome ? '/home' : '/',
+        routes: {
+          '/': (context) => const LoginPage(),
+          '/home': (context) => const HomePage(),
+          '/upload': (context) => const UploadPage(),
+        },
       ),
-      navigatorObservers: [_routeTracker],
-      // Auth gate: con sesión vigente la app abre directo en Home.
-      initialRoute: widget.startAtHome ? '/home' : '/',
-      routes: {
-        '/': (context) => const LoginPage(),
-        '/home': (context) => const HomePage(),
-        '/upload': (context) => const UploadPage(),
-      },
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -399,8 +400,8 @@ class _ResultadosBusquedaPageState extends State<ResultadosBusquedaPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 minimumSize: const Size(0, 36),
               ),
-              child: const Text(
-                'Quitar filtros',
+              child: const AppText(
+                'Quitar filtros', "Clear filters",
                 style: TextStyle(
                   color: Mc.naranjaOscuro,
                   fontWeight: FontWeight.w600,
@@ -452,10 +453,10 @@ class _ResultadosBusquedaPageState extends State<ResultadosBusquedaPage> {
       onSelected: _cambiarOrden,
       initialValue: _filtros.orden,
       itemBuilder: (context) => const [
-        PopupMenuItem(value: 'recent', child: Text('Más recientes')),
-        PopupMenuItem(value: 'price-asc', child: Text('Precio: menor a mayor')),
+        PopupMenuItem(value: 'recent', child: AppText('Más recientes', "Newest first")),
+        PopupMenuItem(value: 'price-asc', child: AppText('Precio: menor a mayor', "Price: low to high")),
         PopupMenuItem(
-            value: 'price-desc', child: Text('Precio: mayor a menor')),
+            value: 'price-desc', child: AppText('Precio: mayor a menor', "Price: high to low")),
       ],
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -547,7 +548,7 @@ class _ResultadosBusquedaPageState extends State<ResultadosBusquedaPage> {
             OutlinedButton.icon(
               onPressed: _cargar,
               icon: const Icon(Icons.refresh),
-              label: const Text('Reintentar'),
+              label: const AppText('Reintentar', "Try again"),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Mc.naranjaOscuro,
                 side: const BorderSide(color: Mc.naranja),
@@ -560,7 +561,7 @@ class _ResultadosBusquedaPageState extends State<ResultadosBusquedaPage> {
     if (total == 0 && _cursorVisual != null) {
       return Center(child: TextButton(
         onPressed: _cargandoMas ? null : _masVisual,
-        child: const Text('Buscar en más resultados por foto'),
+        child: const AppText('Buscar en más resultados por foto', "Search more results by photo"),
       ));
     }
     if (total == 0) {
@@ -598,7 +599,7 @@ class _ResultadosBusquedaPageState extends State<ResultadosBusquedaPage> {
                     foregroundColor: Mc.naranjaOscuro,
                     side: const BorderSide(color: Mc.naranja),
                   ),
-                  child: const Text('Quitar filtros'),
+                  child: const AppText('Quitar filtros', "Clear filters"),
                 ),
               ],
             ],
@@ -779,8 +780,8 @@ class _PanelFiltrosState extends State<_PanelFiltros> {
                   ),
                   TextButton(
                     onPressed: _quitarTodo,
-                    child: const Text(
-                      'Quitar filtros',
+                    child: const AppText(
+                      'Quitar filtros', "Clear filters",
                       style: TextStyle(
                         color: Mc.naranjaOscuro,
                         fontWeight: FontWeight.w600,
@@ -799,7 +800,7 @@ class _PanelFiltrosState extends State<_PanelFiltros> {
                 decoration: _decoration('Categoría'),
                 items: [
                   const DropdownMenuItem(
-                      value: 'all', child: Text('Todas las categorías')),
+                      value: 'all', child: AppText('Todas las categorías', "All categories")),
                   ...fullCategoryCatalog.map(
                     (c) =>
                         DropdownMenuItem(value: c.name, child: Text(c.name)),
@@ -815,7 +816,7 @@ class _PanelFiltrosState extends State<_PanelFiltros> {
                 key: ValueKey('prov_$_provincia'),
                 initialValue: _provincia.isEmpty ? null : _provincia,
                 decoration: _decoration('Provincia'),
-                hint: const Text('Toda la república'),
+                hint: const AppText('Toda la república', "Nationwide"),
                 items: LocationHelper.getProvinces()
                     .map((p) => DropdownMenuItem(value: p, child: Text(p)))
                     .toList(),
@@ -832,7 +833,7 @@ class _PanelFiltrosState extends State<_PanelFiltros> {
                 key: ValueKey('dist_$_provincia'),
                 initialValue: _distrito.isEmpty ? null : _distrito,
                 decoration: _decoration('Corregimiento / Distrito'),
-                hint: const Text('Toda la provincia'),
+                hint: const AppText('Toda la provincia', "Entire province"),
                 items: _provincia.isEmpty
                     ? null
                     : LocationHelper.getDistricts(_provincia)

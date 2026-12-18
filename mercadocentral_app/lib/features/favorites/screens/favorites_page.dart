@@ -1,3 +1,4 @@
+import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:mercadocentral_app/features/home/widgets/ads_grid.dart';
@@ -78,7 +79,7 @@ class FavoritesPageState extends State<FavoritesPage> {
     return Scaffold(
       backgroundColor: Colors.grey[100],
       appBar: AppBar(
-        title: const Text('Mis Favoritos',
+        title: const AppText('Mis Favoritos', "My favorites",
             style:
                 TextStyle(fontWeight: FontWeight.bold, color: Colors.black87)),
         backgroundColor: Colors.white,
@@ -115,13 +116,13 @@ class FavoritesPageState extends State<FavoritesPage> {
         children: [
           Icon(Icons.favorite_border, size: 64, color: Colors.grey[400]),
           const SizedBox(height: 16),
-          Text('Aún no tienes favoritos',
+          AppText('Aún no tienes favoritos', "You have no favorites yet",
               style: TextStyle(
                   fontSize: 18,
                   color: Colors.grey[600],
                   fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
-          Text('Los anuncios que guardes aparecerán aquí.',
+          AppText('Los anuncios que guardes aparecerán aquí.', "Listings you save will appear here.",
               style: TextStyle(color: Colors.grey[500])),
         ],
       ),

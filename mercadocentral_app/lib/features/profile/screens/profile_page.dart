@@ -1,3 +1,4 @@
+import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/config/app_config.dart';
@@ -110,18 +111,18 @@ class _ProfilePageState extends State<ProfilePage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('¿Cerrar sesión?'),
+        title: const AppText('¿Cerrar sesión?', "Sign out?"),
         content:
-            const Text('Tendrás que iniciar sesión de nuevo para continuar.'),
+            const AppText('Tendrás que iniciar sesión de nuevo para continuar.', "You will need to sign in again to continue."),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
+            child: const AppText('Cancelar', "Cancel"),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
             style: FilledButton.styleFrom(backgroundColor: Mc.naranja),
-            child: const Text('Cerrar sesión'),
+            child: const AppText('Cerrar sesión', "Sign out"),
           ),
         ],
       ),
@@ -147,7 +148,7 @@ class _ProfilePageState extends State<ProfilePage> {
           children: [
             ListTile(
               leading: const Icon(Icons.mail_outline, color: Mc.naranja),
-              title: const Text('Escribir por correo'),
+              title: const AppText('Escribir por correo', "Send an email"),
               subtitle: const Text(AppConfig.emailSoporte),
               onTap: () {
                 Navigator.pop(sheetContext);
@@ -159,7 +160,7 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             ListTile(
               leading: const Icon(Icons.chat, color: Color(0xFF25D366)),
-              title: const Text('Escribir por WhatsApp'),
+              title: const AppText('Escribir por WhatsApp', "Contact us on WhatsApp"),
               subtitle: const Text(AppConfig.whatsappSoporteVisible),
               onTap: () {
                 Navigator.pop(sheetContext);
@@ -210,7 +211,7 @@ class _ProfilePageState extends State<ProfilePage> {
     }
     Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Tu cuenta fue eliminada.')),
+      const SnackBar(content: AppText('Tu cuenta fue eliminada.', "Your account was deleted.")),
     );
   }
 
@@ -223,15 +224,15 @@ class _ProfilePageState extends State<ProfilePage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FA),
       appBar: AppBar(
-        title: const Text(
-          'Mi Panel',
+        title: const AppText(
+          'Mi Panel', "My Dashboard",
           style: TextStyle(fontWeight: FontWeight.bold, color: Mc.texto),
         ),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
         actions: [
           IconButton(
-            tooltip: 'Cerrar sesión',
+            tooltip: context.tr('Cerrar sesión', "Sign out"),
             onPressed: _logout,
             icon: const Icon(Icons.logout, color: Mc.grisSuave),
           ),
@@ -288,78 +289,106 @@ class _ProfilePageState extends State<ProfilePage> {
                 if (overview.statsFailed)
                   const Padding(
                     padding: EdgeInsets.only(top: 6),
-                    child: Text(
-                      'No se pudieron cargar los conteos. Desliza hacia abajo para reintentar.',
+                    child: AppText(
+                      'No se pudieron cargar los conteos. Desliza hacia abajo para reintentar.', "Could not load your listing counts. Pull down to try again.",
                       style: TextStyle(color: Mc.grisSuave, fontSize: 12),
                       textAlign: TextAlign.center,
                     ),
                   ),
                 const SizedBox(height: 22),
-                _sectionLabel('MI ACTIVIDAD'),
+                _sectionLabel(context.tr('MI ACTIVIDAD', "MY ACTIVITY")),
                 _menuItem(
                   Icons.layers_outlined,
-                  'Mis anuncios',
-                  'Administra, edita o marca tus publicaciones como vendidas.',
+                  context.tr('Mis anuncios', "My listings"),
+                  context.tr('Administra, edita o marca tus publicaciones como vendidas.', "Manage, edit or mark your listings as sold."),
                   () => _openPage(const MyAdsPage()),
                 ),
                 _menuItem(
                   Icons.favorite_border,
-                  'Mis favoritos',
-                  'Anuncios que guardaste.',
+                  context.tr('Mis favoritos', "My favorites"),
+                  context.tr('Anuncios que guardaste.', "Listings you saved."),
                   () => _openPage(const FavoritesPage()),
                 ),
                 _menuItem(
                   Icons.chat_bubble_outline,
-                  'Mensajes',
-                  'Conversaciones con compradores y vendedores.',
+                  context.tr('Mensajes', "Messages"),
+                  context.tr('Conversaciones con compradores y vendedores.', "Conversations with buyers and sellers."),
                   () => _openPage(const ChatPage()),
                 ),
                 _menuItem(
                   Icons.star_outline,
-                  'Mis reseñas',
-                  'Opiniones recibidas y reseñas que has enviado.',
+                  context.tr('Mis reseñas', "My reviews"),
+                  context.tr('Opiniones recibidas y reseñas que has enviado.', "Reviews you received and wrote."),
                   () => _openPage(const MyReviewsPage()),
                 ),
                 const SizedBox(height: 22),
-                _sectionLabel('CUENTA'),
+                _sectionLabel(context.tr('CUENTA', "ACCOUNT")),
                 _menuItem(
                   Icons.person_outline,
-                  'Editar mi perfil',
-                  'Datos personales, negocio, contacto y ubicación.',
+                  context.tr('Editar mi perfil', "Edit my profile"),
+                  context.tr('Datos personales, negocio, contacto y ubicación.', "Personal, business, contact and location details."),
                   _openEditProfile,
                 ),
                 const SizedBox(height: 22),
-                _sectionLabel('AYUDA Y LEGAL'),
+                ListTile(
+                  leading: const Icon(Icons.language, color: Mc.naranja),
+                  title: const AppText('Idioma', 'Language'),
+                  trailing: DropdownButton<Locale>(
+                    value: Localizations.localeOf(context),
+                    items: const [
+                      DropdownMenuItem(value: Locale('es'), child: Text('Español')),
+                      DropdownMenuItem(value: Locale('en'), child: Text('English')),
+                    ],
+                    onChanged: (locale) async {
+                      if (locale == null) return;
+                      try {
+                        await AppLanguage.instance.select(locale);
+                      } on Exception {
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: AppText(
+                              'No se pudo guardar el idioma.',
+                              'Could not save the language preference.',
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                ),
+                const SizedBox(height: 22),
+                _sectionLabel(context.tr('AYUDA Y LEGAL', "HELP AND LEGAL")),
                 _menuItem(
                   Icons.support_agent_outlined,
-                  'Contacto y soporte',
+                  context.tr('Contacto y soporte', "Contact and support"),
                   AppConfig.emailSoporte,
                   _mostrarContacto,
                 ),
                 _menuItem(
                   Icons.description_outlined,
-                  'Términos y Condiciones',
-                  'Reglas de uso de la plataforma.',
+                  context.tr('Términos y Condiciones', "Terms and conditions"),
+                  context.tr('Reglas de uso de la plataforma.', "Rules for using the marketplace."),
                   () => Enlaces.abrirWeb(context, AppConfig.urlTerminos),
                 ),
                 _menuItem(
                   Icons.privacy_tip_outlined,
-                  'Política de Privacidad',
-                  'Cómo usamos y protegemos tus datos.',
+                  context.tr('Política de Privacidad', "Privacy policy"),
+                  context.tr('Cómo usamos y protegemos tus datos.', "How we use and protect your data."),
                   () => Enlaces.abrirWeb(context, AppConfig.urlPrivacidad),
                 ),
                 const SizedBox(height: 22),
                 _menuItem(
                   Icons.logout,
-                  'Cerrar sesión',
-                  'Salir de tu cuenta de Mercados Central.',
+                  context.tr('Cerrar sesión', "Sign out"),
+                  context.tr('Salir de tu cuenta de Mercados Central.', "Sign out of your Mercados Central account."),
                   _logout,
                   isDanger: true,
                 ),
                 _menuItem(
                   Icons.delete_forever_outlined,
-                  'Eliminar mi cuenta',
-                  'Borra tu cuenta y tus datos de forma permanente.',
+                  context.tr('Eliminar mi cuenta', "Delete my account"),
+                  context.tr('Borra tu cuenta y tus datos de forma permanente.', "Permanently delete your account and data."),
                   _eliminarCuenta,
                   isDanger: true,
                 ),
@@ -494,7 +523,7 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ),
           IconButton(
-            tooltip: 'Editar perfil',
+            tooltip: context.tr('Editar perfil', "Edit profile"),
             onPressed: _openEditProfile,
             icon: const Icon(Icons.edit_outlined, color: Mc.naranja),
           ),
@@ -546,9 +575,9 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
       child: Row(
         children: [
-          _statItem(overview.total, 'Anuncios'),
-          _statItem(overview.active, 'Activos'),
-          _statItem(overview.sold, 'Vendidos'),
+          _statItem(overview.total, context.tr('Anuncios', "Listings")),
+          _statItem(overview.active, context.tr('Activos', "Active")),
+          _statItem(overview.sold, context.tr('Vendidos', "Sold")),
         ],
       ),
     );
@@ -670,7 +699,7 @@ class _ErrorPanel extends StatelessWidget {
               if (onRetry != null) ...[
                 const SizedBox(height: 12),
                 OutlinedButton(
-                    onPressed: onRetry, child: const Text('Reintentar')),
+                    onPressed: onRetry, child: const AppText('Reintentar', "Try again")),
               ],
             ],
           ),

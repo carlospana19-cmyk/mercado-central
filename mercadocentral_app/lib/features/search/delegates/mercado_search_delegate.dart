@@ -1,3 +1,4 @@
+import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/utils/preferencias_busqueda.dart';
@@ -243,7 +244,7 @@ class _SeccionRecientesState extends State<_SeccionRecientes> {
             const Spacer(),
             TextButton(
               onPressed: _limpiar,
-              child: const Text('Limpiar', style: TextStyle(fontSize: 12)),
+              child: const AppText('Limpiar', "Clear", style: TextStyle(fontSize: 12)),
             ),
           ],
         ),

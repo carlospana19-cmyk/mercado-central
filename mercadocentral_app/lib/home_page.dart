@@ -1,3 +1,4 @@
+import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -17,6 +18,8 @@ import 'package:mercadocentral_app/features/profile/screens/profile_page.dart';
 import 'package:mercadocentral_app/features/favorites/screens/favorites_page.dart';
 import 'package:mercadocentral_app/features/chat/screens/chat_page.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+const _englishNavLabels = {0: 'Home', 1: 'Favorites', 3: 'Chats', 4: 'Profile'};
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -187,7 +190,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Inicia sesión para publicar un anuncio.'),
+        content: AppText('Inicia sesión para publicar un anuncio.', "Sign in to post a listing."),
         backgroundColor: Colors.red,
       ));
       Navigator.of(context).pushNamed('/');
@@ -246,7 +249,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           mainAxisSize: MainAxisSize.min,
           children: [
             iconWithBadge,
-            Text(label,
+            Text(context.tr(label, _englishNavLabels[index] ?? label),
                 style: TextStyle(
                     color: isSelected ? Mc.naranja : Colors.grey,
                     fontSize: 11)),
@@ -296,7 +299,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Categorías',
+                    const AppText('Categorías', "Categories",
                         style: TextStyle(
                             fontSize: 18, fontWeight: FontWeight.bold)),
                     // Volver a "Todos" cuando hay una categoría filtrada.
@@ -308,7 +311,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                           children: [
                             Icon(Icons.close, size: 14, color: Mc.grisSuave),
                             SizedBox(width: 4),
-                            Text('Quitar filtro',
+                            AppText('Quitar filtro', "Clear filter",
                                 style: TextStyle(
                                     fontSize: 12, color: Mc.grisSuave)),
                           ],
@@ -369,7 +372,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                             fontSize: 18, fontWeight: FontWeight.bold)),
                     GestureDetector(
                       onTap: () => setState(() => _selectedCategory = 'Todos'),
-                      child: const Text('Ver todos',
+                      child: const AppText('Ver todos', "See all",
                           style: TextStyle(color: Mc.naranja)),
                     ),
                   ],
@@ -405,21 +408,21 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   shape: const RoundedRectangleBorder(),
                 ),
-                child: const Text(
-                  '¿Qué buscas?',
+                child: const AppText(
+                  '¿Qué buscas?', "What are you looking for?",
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
             ),
             IconButton(
-              tooltip: 'Buscar por foto',
+              tooltip: context.tr('Buscar por foto', 'Search by photo'),
               onPressed: _buscarConFoto,
               icon: const Icon(Icons.photo_camera_outlined, size: 20),
               color: const Color(0xFF5C6B66),
             ),
             IconButton.filled(
-              tooltip: 'Abrir resultados y filtros',
+              tooltip: context.tr('Abrir resultados y filtros', 'Browse listings and filters'),
               onPressed: _explorarAnuncios,
               style: IconButton.styleFrom(
                 backgroundColor: Mc.naranja,
@@ -457,12 +460,12 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           children: [
             ListTile(
               leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Tomar foto'),
+              title: const AppText('Tomar foto', "Take a photo"),
               onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Elegir de la galería'),
+              title: const AppText('Elegir de la galería', "Choose from gallery"),
               onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
             ),
           ],

@@ -1,3 +1,4 @@
+import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -54,6 +55,9 @@ class _HeroBannerState extends State<HeroBanner> {
       'titulo': 'La plataforma que reúne muchos mercados',
       // Frase resaltada en naranja (paridad con la web: .highlight-text).
       'resaltar': 'muchos mercados',
+      'tituloEn': 'One platform for many markets',
+      'resaltarEn': 'many markets',
+      'subtituloEn': 'Find great deals. Post for free or browse real estate, vehicles, electronics and more.',
       'subtitulo':
           'El punto de encuentro para hacer buenos negocios. Publica gratis o explora anuncios en bienes raíces, vehículos, tecnología y más.',
     },
@@ -61,6 +65,8 @@ class _HeroBannerState extends State<HeroBanner> {
       'imagen': 'assets/images/hero-tarjetas.jpg',
       'titulo': 'Esto ya se vende cerca de ti',
       'resaltar': 'cerca de ti',
+      'tituloEn': 'Find listings near you',
+      'resaltarEn': 'near you',
       'subtitulo': '',
     },
   ];
@@ -262,7 +268,7 @@ class _HeroBannerState extends State<HeroBanner> {
               if (lamina['subtitulo']!.isNotEmpty) ...[
                 const SizedBox(height: 3),
                 Text(
-                  lamina['subtitulo']!,
+                  context.tr(lamina['subtitulo']!, lamina['subtituloEn'] ?? ''),
                   maxLines: 2,
                   style: const TextStyle(
                     color: Colors.white,
@@ -284,8 +290,8 @@ class _HeroBannerState extends State<HeroBanner> {
   /// Título de la lámina: resalta en naranja la frase marcada
   /// ('muchos mercados' en la lámina 1, igual que .highlight-text en la web).
   Widget _tituloLamina(Map<String, String> lamina) {
-    final titulo = lamina['titulo']!;
-    final resaltar = lamina['resaltar'];
+    final titulo = context.tr(lamina['titulo']!, lamina['tituloEn']!);
+    final resaltar = context.tr(lamina['resaltar']!, lamina['resaltarEn']!);
     const base = TextStyle(
       color: Colors.white,
       fontSize: 17,
@@ -316,8 +322,8 @@ class _HeroBannerState extends State<HeroBanner> {
 
   /// CTAs propios de cada lámina local: un botón por lámina.
   List<Widget> _ctasDeLamina(int index) => switch (index) {
-        0 => [_ctaPrimario('Explorar anuncios', widget.onExplorarAnuncios)],
-        _ => [_ctaPrimario('Publicar gratis', widget.onPublicarGratis)],
+        0 => [_ctaPrimario(context.tr('Explorar anuncios', 'Browse listings'), widget.onExplorarAnuncios)],
+        _ => [_ctaPrimario(context.tr('Publicar gratis', 'Post for free'), widget.onPublicarGratis)],
       };
 
   Widget _ctaPrimario(String texto, VoidCallback onTap) {
