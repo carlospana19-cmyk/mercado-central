@@ -5,6 +5,7 @@ import { sendMessage } from './chat-logic.js';
 let me = null;
 let conversations = [];
 let currentConvId = null;
+let openRequest = 0;
 let channelConv = null, channelGlobal = null;
 const PLACEHOLDER = 'img/placeholder.jpg';
 
@@ -20,10 +21,8 @@ const CONV_SELECT = `
   vendedor:profiles!conversaciones_vendedor_id_fkey(nombre_negocio, nombre_completo, url_foto_perfil)
 `;
 
-export async function initMessagesSection(){
-  if(!document.getElementById('convs-list')) return;
-  const { data:{ user } } = await supabase.auth.getUser();
-  if(!user) return;
+export async function initMessagesSection(user){
+  if(!user || me || !document.getElementById('convs-list')) return;
   me = user;
 
   bindChatForm();
@@ -36,7 +35,7 @@ export async function initMessagesSection(){
   const target = params.get('chat');
   if(target){
     document.querySelector('.tab-btn[data-tab="mensajes"]')?.click();
-    openConversation(target);
+    await openConversation(target);
   } else if(params.get('tab') === 'mensajes'){
     document.querySelector('.tab-btn[data-tab="mensajes"]')?.click();
   }
@@ -91,11 +90,17 @@ async function loadConversations(){
 }
 
 async function openConversation(convId){
-  let conv = conversations.find(c=>c.id===convId);
+  const request = ++openRequest;
+  let conv = conversations.find(c=>String(c.id)===convId);
   if(!conv){
-    const { data } = await supabase.from('conversaciones').select(CONV_SELECT).eq('id',convId).maybeSingle();
-    if(!data) return;
+    const { data } = await supabase.from('conversaciones').select(CONV_SELECT).eq('id',convId)
+      .or(`comprador_id.eq.${me.id},vendedor_id.eq.${me.id}`).maybeSingle();
+    if(request !== openRequest || !data) return;
     conversations.push(data); conv = data;
+  }
+  if(channelConv){
+    supabase.removeChannel(channelConv);
+    channelConv = null;
   }
   currentConvId = convId;
 
@@ -138,11 +143,11 @@ async function openConversation(convId){
   });
 
   document.querySelectorAll('.conv-item').forEach(b=>b.classList.toggle('active', b.dataset.conv===convId));
-  await loadMessages(convId);
-  subscribeConversation(convId);
+  await loadMessages(convId, request);
+  if(request === openRequest && currentConvId === convId) subscribeConversation(convId);
 }
 
-async function loadMessages(convId){
+async function loadMessages(convId, request){
   const box = document.getElementById('chat-messages');
   box.innerHTML = '<p class="chat-loading">Cargando mensajes…</p>';
   const { data, error } = await supabase
@@ -151,6 +156,7 @@ async function loadMessages(convId){
     .eq('conversacion_id', convId)
     .order('created_at', { ascending:true })
     .limit(200);
+  if(request !== openRequest || currentConvId !== convId) return;
   if(error){ box.innerHTML = '<p class="chat-loading">Error al cargar mensajes.</p>'; return; }
   box.innerHTML = '';
   (data||[]).forEach(appendMessage);
@@ -310,11 +316,11 @@ function subscribeConversation(convId){
   channelConv = supabase.channel('conv-'+convId)
     .on('postgres_changes',
       { event:'INSERT', schema:'public', table:'mensajes', filter:`conversacion_id=eq.${convId}` },
-      payload => appendMessage(payload.new))
+      payload => { if(currentConvId === convId) appendMessage(payload.new); })
     .on('postgres_changes',
       { event:'UPDATE', schema:'public', table:'mensajes', filter:`conversacion_id=eq.${convId}` },
       payload => {
-        if(payload.new?.borrado){
+        if(currentConvId === convId && payload.new?.borrado){
           const message = document.querySelector(`[data-msg-id="${payload.new.id}"]`);
           if(message) markMessageDeleted(message);
         }
@@ -326,7 +332,7 @@ function subscribeGlobal(){
   if(channelGlobal) return;
   channelGlobal = supabase.channel('mc-buzon')
     .on('postgres_changes', { event:'INSERT', schema:'public', table:'mensajes' }, payload => {
-      if(payload.new.conversacion_id !== currentConvId) loadConversations();
+      if(String(payload.new.conversacion_id) !== currentConvId) loadConversations();
     })
     .on('postgres_changes', { event:'UPDATE', schema:'public', table:'conversaciones' }, () => loadConversations())
     .on('postgres_changes', { event:'DELETE', schema:'public', table:'conversaciones' }, payload => {
@@ -353,21 +359,23 @@ function bindChatForm(){
     e.preventDefault();
     const input = document.getElementById('chat-input');
     const text = input.value.trim();
-    if(!text || !currentConvId) return;
+    if(!text || !currentConvId || form.dataset.sending) return;
+    const conversationId = currentConvId;
+    const submit = form.querySelector('button[type="submit"]');
+    form.dataset.sending = 'true';
+    if(submit) submit.disabled = true;
     input.value = '';
     try{
-      const msg = await sendMessage(currentConvId, text);
-      appendMessage(msg);
+      const msg = await sendMessage(conversationId, text);
+      if(currentConvId === conversationId) appendMessage(msg);
       loadConversations();
     }catch(err){
       console.error('Error enviando:', err);
+      if(currentConvId === conversationId && !input.value) input.value = text;
       alert('No se pudo enviar el mensaje.');
+    }finally{
+      delete form.dataset.sending;
+      if(submit) submit.disabled = false;
     }
   });
-}
-
-if(document.readyState === 'loading'){
-  document.addEventListener('DOMContentLoaded', initMessagesSection);
-}else{
-  initMessagesSection();
 }

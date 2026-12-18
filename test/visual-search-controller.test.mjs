@@ -1,3 +1,4 @@
+import { RESULTS_PER_PAGE } from '../results-order.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -46,6 +47,7 @@ function fixture({ counts = false } = {}) {
         }
     };
     const context = {
+        RESULTS_PER_PAGE,
         window, document, URLSearchParams, supabase,
         DEFAULT_CATEGORIES: counts ? [{ id: 1, parent_id: null, nombre: 'Fixture' }] : [],
         fetchVisualPage: options => {

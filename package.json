@@ -3,5 +3,16 @@
     "ico": "^0.3.3",
     "png2ico": "^0.4.1",
     "sharp": "^0.35.4"
+  },
+  "scripts": {
+    "build": "node scripts/web.cjs && next build --webpack",
+    "dev": "node scripts/web.cjs && next dev",
+    "start": "next start",
+    "test": "node --experimental-strip-types --test test/*.test.mjs && node scripts/home.test.mjs && node scripts/results.test.mjs && node --check results-logic.js && node --check product-detail-logic.js && node scripts/detail.test.mjs && node --check perfil-vendedor-logic.js && node scripts/seller.test.mjs"
+  },
+  "dependencies": {
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
   }
 }

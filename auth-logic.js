@@ -1,3 +1,4 @@
+import {localReturn} from './auth-routes.js';
 // auth-logic.js - VERSIÓN MEJORADA
 
 // ⏸️ PAUSA TEMPORAL de la verificación de email: el remitente por defecto
@@ -71,6 +72,8 @@ function setupForms() {
 
     // Conectar botón de Google
     setupGoogleButton();
+    document.documentElement.dataset.authReady = 'yes';
+    document.dispatchEvent(new Event('mc-auth-ready'));
 }
 
 async function handleLogin(e) {
@@ -130,7 +133,7 @@ async function handleLogin(e) {
 async function redirectToDestination(userId) {
     // ✅ VERIFICAR SI HAY REDIRECCIÓN PENDIENTE (desde publicar.html)
     const urlParams = new URLSearchParams(window.location.search);
-    const redirectUrl = urlParams.get('redirect');
+    const redirectUrl = localReturn(urlParams.get('redirect'), window.location.origin);
 
     if (redirectUrl) {
         console.log('🔄 Redirigiendo a:', redirectUrl);
@@ -502,7 +505,8 @@ export async function checkUserLoggedIn() {
         // Minúsculas, sin barra final ni .html; '/' solo coincide con la raíz
         const normalizePath = p => p.toLowerCase().replace(/\/+$/, '').replace(/\.html$/, '') || '/';
         const normalizedPath = normalizePath(currentPath);
-        const isPublicPage = publicPages.some(page => {
+        // Solo la tienda pública. El perfil personal sigue requiriendo sesión.
+        const isPublicPage = normalizedPath === '/perfil-vendedor' || publicPages.some(page => {
             const normalizedPage = normalizePath(page);
             return normalizedPage === '/'
                 ? normalizedPath === '/'
@@ -523,7 +527,8 @@ export async function checkUserLoggedIn() {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) {
             console.log("⚠️ Sin sesión en página protegida, redirigiendo a login...");
-            window.location.href = 'login.html';
+            window.location.href = normalizedPath === '/favoritos'
+                ? 'login.html?redirect=%2Ffavoritos.html' : 'login.html';
         }
     } catch (err) {
         console.error("Error en checkUserLoggedIn:", err);

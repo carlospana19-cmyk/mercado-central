@@ -20,28 +20,31 @@ const displayNames = {
 // 1. INICIALIZACIÓN Y SEGURIDAD
 // ==========================================
 document.addEventListener('DOMContentLoaded', async () => {
-    console.log('🛰️ Iniciando Sistema Administrativo...');
-    
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError || !user) { window.location.href = '/index.html'; return; }
+    const status = document.getElementById('admin-status');
+    try {
+        const { data, error: authError } = await supabase.auth.getUser();
+        if (authError || !data?.user) { window.location.href = '/index.html'; return; }
 
-    const { data: esAdmin, error: adminError } = await supabase.rpc('fn_es_admin');
+        const { data: esAdmin, error: adminError } = await supabase.rpc('fn_es_admin');
+        if (adminError || esAdmin !== true) {
+            alert('Acceso no autorizado');
+            window.location.href = '/index.html';
+            return;
+        }
 
-    if (adminError || !esAdmin) {
-        alert('Acceso no autorizado');
-        window.location.href = '/index.html';
-        return;
+        currentAdminUser = data.user;
+        inicializarNavegacion();
+        const content = document.getElementById('admin-content');
+        if (content) {
+            content.hidden = false;
+            content.removeAttribute('inert');
+        }
+        status?.remove();
+        await Promise.all([cargarDashboard(), cargarTokens(), cargarUsuarios()]);
+    } catch (error) {
+        console.error('Error al iniciar Administración:', error);
+        if (status) status.textContent = 'No se pudo comprobar el acceso. Recarga para reintentar.';
     }
-
-    currentAdminUser = user;
-    inicializarNavegacion();
-    
-    // Carga inicial masiva de datos
-    await Promise.all([
-        cargarDashboard(),
-        cargarTokens(),
-        cargarUsuarios()
-    ]);
 });
 
 function inicializarNavegacion() {
@@ -103,6 +106,7 @@ function inicializarNavegacion() {
 // 2. DASHBOARD (ESTADÍSTICAS GLOBALES)
 // ==========================================
 async function cargarDashboard() {
+    if (!currentAdminUser) return;
     try {
         const { count: totalAds } = await supabase.from('anuncios').select('*', { count: 'exact', head: true });
         const { count: totalUsr } = await supabase.from('profiles').select('id', { count: 'exact', head: true });
@@ -122,6 +126,7 @@ async function cargarDashboard() {
 // 3. GANANCIAS (SEPARACIÓN DINERO VS REGALÍAS)
 // ==========================================
 async function cargarGanancias() {
+    if (!currentAdminUser) return;
     const tbody = document.getElementById('ganancias-tbody');
     if (!tbody) return;
 
@@ -174,6 +179,7 @@ async function cargarGanancias() {
 // 4. INVENTARIO (CUADROS CON LÍNEAS - image_5029e0)
 // ==========================================
 async function cargarInventario(categoriaSeleccionada = '') {
+    if (!currentAdminUser) return;
     const load = document.getElementById('loading-inventario');
     const container = document.getElementById('inventario-list');
     if (load) load.style.display = 'block';
@@ -294,6 +300,7 @@ function renderizarInventario(data) {
 // 5. TOKENS (GESTIÓN Y TABLA)
 // ==========================================
 async function cargarTokens() {
+    if (!currentAdminUser) return;
     const loading = document.getElementById('loading-tokens');
     const table = document.getElementById('tokens-table');
     const tbody = document.getElementById('tokens-tbody');
@@ -329,6 +336,7 @@ async function cargarTokens() {
 // 6. USUARIOS Y FUNCIONES GLOBALES
 // ==========================================
 async function cargarUsuarios() {
+    if (!currentAdminUser) return;
     const loading = document.getElementById('loading-usuarios');
     const table = document.getElementById('usuarios-table');
     const tbody = document.getElementById('usuarios-tbody');
@@ -377,6 +385,7 @@ async function cargarUsuarios() {
 }
 
 async function generarToken() {
+    if (!currentAdminUser) return;
     const plan = document.getElementById('plan-tipo').value;
     const dias = parseInt(document.getElementById('duracion-dias').value);
     const cod = 'MC-' + Math.random().toString(36).substring(2, 5).toUpperCase() + '-' + Math.random().toString(36).substring(2, 6).toUpperCase();
@@ -398,6 +407,7 @@ function formatearFecha(fecha) {
 
 // EXPOSICIÓN AL OBJETO WINDOW (CRÍTICO PARA type="module")
 window.desactivarToken = async (id) => {
+    if (!currentAdminUser) return;
     if (!confirm('¿Desactivar token?')) return;
     await supabase.from('plan_tokens').update({ activo: false }).eq('id', id);
     await cargarTokens();
@@ -435,6 +445,7 @@ window.cerrarSesion = async () => {
 };
 
 window.asignarTokenDirecto = async (userId, phone) => {
+    if (!currentAdminUser) return;
     try {
         const planInput = prompt('¿Qué plan? (basico / premium / destacado / top)', 'basico');
         if (!planInput) return;

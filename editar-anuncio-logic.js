@@ -3,7 +3,7 @@
 import { supabase } from './supabase-client.js';
 import { districtsByProvince } from './config-locations.js';
 
-export function initializeEditPage() {
+export function initializeEditPage(ownerId) {
     const form = document.getElementById('edit-ad-form');
     if (!form) return;
 
@@ -1425,6 +1425,7 @@ function showBusinessFields() {
             .from('anuncios')
             .select('*')
             .eq('id', adId)
+            .eq('user_id', ownerId)
             .single();
 
         if (error) {
@@ -1712,6 +1713,7 @@ if (ad.url_galeria && Array.isArray(ad.url_galeria) && ad.url_galeria.length > 0
         cargarMapaEditor(ad.latitud, ad.longitud);
 
         isLoadingAdData = false; // ✅ Desactivar flag - carga completada
+        return true;
     }
 
     // --- FUNCIÓN PARA GUARDAR CAMBIOS DEL ANUNCIO (CON GALERÍA) ---
@@ -1866,12 +1868,15 @@ if (ad.url_galeria && Array.isArray(ad.url_galeria) && ad.url_galeria.length > 0
         console.log('DATOS A ENVIAR:', updateData);
 
         // === UPDATE SUPABASE ===
-        const { error: updateError } = await supabase
+        const { data: updatedAd, error: updateError } = await supabase
             .from('anuncios')
             .update(updateData)
-            .eq('id', adIdNum);
+            .eq('id', adIdNum)
+            .eq('user_id', user.id)
+            .select('id')
+            .maybeSingle();
 
-        if (updateError) {
+        if (updateError || !updatedAd) {
             console.error('Error update:', updateError);
             alert('Error guardando cambios.');
             if (saveButton) {
@@ -1919,9 +1924,14 @@ if (ad.url_galeria && Array.isArray(ad.url_galeria) && ad.url_galeria.length > 0
     // --- SECUENCIA DE INICIALIZACIÓN ---
     async function initialize() {
         const categories = await loadAllCategories();
-        if (categories) {
-            await loadAdData(categories);
+        const ready = categories?.length && await loadAdData(categories);
+        const status = document.getElementById('edit-loading');
+        if (!ready) {
+            if (status) status.textContent = 'No se pudo cargar el anuncio para editarlo.';
+            return;
         }
+        form.removeAttribute('inert');
+        status?.remove();
 
         // === IA CREDITS LOAD + BUTTON HANDLER ===
         const user = await supabase.auth.getUser();
@@ -2016,7 +2026,11 @@ if (ad.url_galeria && Array.isArray(ad.url_galeria) && ad.url_galeria.length > 0
         });
     }
 
-    initialize();
+    initialize().catch(error => {
+        console.error('Error al inicializar el editor:', error);
+        const status = document.getElementById('edit-loading');
+        if (status) status.textContent = 'No se pudo cargar el editor. Recarga para reintentar.';
+    });
 
     // --- EVENT LISTENER PARA EL BOTÓN DE GUARDAR CAMBIOS ---
     const saveBtn = document.getElementById('btn-save-edit');

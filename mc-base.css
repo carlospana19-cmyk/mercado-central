@@ -422,3 +422,20 @@ body{padding-top:76px!important}
   .nav-menu-selectors:has(.nav-menu-slot:not(:empty)){display:flex;flex-direction:column;gap:10px;margin-top:auto;padding-top:14px;border-top:1px solid var(--line)}
 }
 
+
+/* Acciones del menú lateral con el mismo estilo de Favoritos. */
+.buttons-nav .nav-menu-panel .nav-menu-items :is(#btn-dashboard, #btn-logout, .nav-menu-item) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  color: var(--ink-900);
+}
+.buttons-nav .nav-menu-panel .nav-menu-items :is(#btn-dashboard, #btn-logout, .nav-menu-item):hover {
+  background: transparent;
+  text-decoration: underline;
+}
+.buttons-nav .nav-menu-panel .nav-menu-items :is(#btn-dashboard, #btn-logout, .nav-menu-item):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}

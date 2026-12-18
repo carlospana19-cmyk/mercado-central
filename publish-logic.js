@@ -618,7 +618,8 @@ function showLoginRequiredModal() {
  * Deshabilita el formulario si no hay sesión
  */
 function disableFormForGuests() {
-    const publishButton = document.querySelector('.publish-btn, #publish-btn, button[type="submit"]');
+    document.getElementById('ad-form')?.setAttribute('inert','');
+    const publishButton = document.getElementById('ad-form')?.querySelector('button[type="submit"]');
     if (publishButton) {
         publishButton.disabled = true;
         publishButton.style.opacity = '0.5';
@@ -631,7 +632,8 @@ function disableFormForGuests() {
  * Habilita el formulario cuando hay sesión válida
  */
 function enableFormForUsers() {
-    const publishButton = document.querySelector('.publish-btn, #publish-btn, button[type="submit"]');
+    document.getElementById('ad-form')?.removeAttribute('inert');
+    const publishButton = document.getElementById('ad-form')?.querySelector('button[type="submit"]');
     if (publishButton) {
         publishButton.disabled = false;
         publishButton.style.opacity = '1';

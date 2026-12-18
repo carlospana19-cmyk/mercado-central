@@ -1,5 +1,5 @@
+import { initMessagesSection } from './messages-logic.js';
 import { supabase } from './supabase-client.js';
-import { checkUserLoggedIn } from './auth-logic.js';
 import { districtsByProvince } from './config-locations.js';
 import {
     getSellerReviews,
@@ -19,8 +19,6 @@ let allAds = [];
 
 // Al cargar la página
 document.addEventListener('DOMContentLoaded', async () => {
-    checkUserLoggedIn();
-    
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) {
         window.location.href = 'login.html';
@@ -35,6 +33,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     
     // Inicializar event listeners
     initializeEventListeners();
+    document.querySelector('.panel-unificado-container')?.removeAttribute('inert');
+    document.getElementById('panel-loading')?.remove();
+    await initMessagesSection(user);
     
 });
 
