@@ -1,3 +1,4 @@
+import {openEditor} from './edit-route.js';
 import {authMode} from './auth-routes.js';
 // main.js - VERSIÓN OPTIMIZADA CON LAZY LOADING
 
@@ -86,18 +87,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         searchModule.initializeSearchButton();
 
     } else if (/^\/editar-anuncio(?:\.html)?\/?$/.test(path)) {
-        const {data, error} = await supabase.auth.getUser();
-        if (error && error.name !== 'AuthSessionMissingError') {
-            const status = document.getElementById('edit-loading');
-            if (status) status.textContent = 'No se pudo comprobar tu sesión. Recarga para reintentar.';
-            return;
-        }
-        if (!data?.user) {
-            window.location.href = 'login.html?redirect=' + encodeURIComponent(window.location.pathname + window.location.search);
-            return;
-        }
-        const editModule = await loadModuleWhenNeeded('./editar-anuncio-logic.js');
-        editModule.initializeEditPage(data.user.id);
+        await openEditor({
+            auth: supabase.auth,
+            location: window.location,
+            document,
+            loadEditor: () => loadModuleWhenNeeded('./editar-anuncio-logic.js')
+        });
         return;
     } else if (path.endsWith('perfil.html')) {
         const perfilModule = await loadModuleWhenNeeded('./perfil-logic.js');
