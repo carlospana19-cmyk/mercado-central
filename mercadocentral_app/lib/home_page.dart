@@ -501,8 +501,22 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           'La foto es demasiado grande. Intenta con otra más ligera.');
       return;
     }
-    // dataURL JPEG que espera la Edge Function (data:image/jpeg;base64,...).
-    final dataUrl = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+    // El selector de galería puede conservar PNG o WebP.
+    final String mime;
+    if (bytes.length >= 3 && bytes[0] == 255 && bytes[1] == 216 && bytes[2] == 255) {
+      mime = 'image/jpeg';
+    } else if (bytes.length >= 8 &&
+        bytes[0] == 137 && String.fromCharCodes(bytes.sublist(1, 4)) == 'PNG') {
+      mime = 'image/png';
+    } else if (bytes.length >= 12 &&
+        String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
+        String.fromCharCodes(bytes.sublist(8, 12)) == 'WEBP') {
+      mime = 'image/webp';
+    } else {
+      _mostrarMensaje('Elige una imagen JPG, PNG o WebP.');
+      return;
+    }
+    final dataUrl = 'data:$mime;base64,${base64Encode(bytes)}';
 
     // Spinner durante el proceso (overlay "Analizando tu foto…" de la web);
     // la llamada a la IA tiene timeout de 20 s.
