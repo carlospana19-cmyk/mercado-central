@@ -1,12 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/services/account_service.dart';
 import '../../../core/services/profile_photo_service.dart';
 import '../../../core/utils/enlaces.dart';
 import '../../../core/utils/session_guard.dart';
-import '../../../features/planes/plan_limits.dart';
 import '../../../theme/mc_colores.dart';
 import '../../chat/screens/chat_page.dart';
 import '../../favorites/screens/favorites_page.dart';
@@ -59,7 +57,6 @@ class _ProfilePageState extends State<ProfilePage> {
     var total = 0;
     var sold = 0;
     var statsFailed = false;
-    var plan = 'free';
 
     try {
       final profileResult = await _client
@@ -78,38 +75,11 @@ class _ProfilePageState extends State<ProfilePage> {
     try {
       final adsResult = await _client
           .from('anuncios')
-          .select('is_sold, selected_plan')
+          .select('is_sold')
           .eq('user_id', user.id);
       final ads = List<Map<String, dynamic>>.from(adsResult);
       sold = ads.where((ad) => ad['is_sold'] == true).length;
       total = ads.length;
-      // Plan del usuario SIEMPRE desde `suscripciones` (la misma fuente del
-      // saldo IA) — NO desde el último anuncio: si el usuario tiene
-      // suscripción pero 0 anuncios, el último anuncio daría plan equivocado.
-      try {
-        final sub = await _client
-            .from('suscripciones')
-            .select('plan_tipo, limite_ia, optimizations_ia_usadas')
-            .eq('user_id', user.id)
-            .maybeSingle();
-        if (sub != null) {
-          final planTipo = (sub['plan_tipo'] ?? '').toString().trim();
-          if (planTipo.isNotEmpty) {
-            plan = PlanLimits.normalize(planTipo);
-          } else {
-            // Sin columna de plan: derivar desde limite_ia (mapeo en PlanLimits).
-            final limite = (sub['limite_ia'] as num?)?.toInt() ?? 0;
-            plan = PlanLimits.planFromLimiteIA(limite);
-          }
-        }
-      } catch (_) {
-        // Tabla sin columna plan_tipo o acceso denegado: fallback al último
-        // anuncio (comportamiento anterior).
-        final planRaw = ads.isEmpty
-            ? 'free'
-            : (ads.first['selected_plan'] ?? 'free').toString();
-        plan = PlanLimits.normalize(planRaw);
-      }
     } catch (_) {
       statsFailed = true;
     }
@@ -119,7 +89,6 @@ class _ProfilePageState extends State<ProfilePage> {
       total: total,
       active: total - sold,
       sold: sold,
-      plan: plan,
       profileFailed: profileFailed,
       statsFailed: statsFailed,
     );
@@ -315,8 +284,6 @@ class _ProfilePageState extends State<ProfilePage> {
               children: [
                 _profileHeader(overview.profile),
                 const SizedBox(height: 14),
-                const SizedBox(height: 12),
-                _planCard(overview.plan),
                 _statsCard(overview),
                 if (overview.statsFailed)
                   const Padding(
@@ -587,71 +554,6 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  /// Tarjeta del plan del usuario: nombre y límites del plan (única fuente:
-  /// PlanLimits). Si el plan no incluye video o IA, CTA "Mejorar plan" → web.
-  Widget _planCard(String plan) {
-    final limites = PlanLimits.planes[plan] ?? PlanLimits.planes['free']!;
-    final tieneVideo = limites['hasVideo'] == true;
-    final tieneIA = (limites['limiteIA'] as int? ?? 0) > 0;
-    final puedeMejorar = !tieneVideo || !tieneIA;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: const Color(0xFFE8ECEF)),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.workspace_premium, color: Mc.naranja, size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Tu plan: ${limites['label']}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: Mc.texto,
-                    fontSize: 15,
-                  ),
-                ),
-              ),
-              Text(
-                '\$${limites['price']}',
-                style: const TextStyle(color: Mc.naranjaOscuro, fontSize: 13),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            '${limites['maxFotos']} fotos · ${limites['vigenciaDias']} días de vigencia'
-            '${tieneVideo ? ' · 1 video HD' : ''}'
-            '${tieneIA ? ' · ${limites['limiteIA']} optimizaciones IA' : ''}',
-            style: const TextStyle(color: Mc.grisSuave, fontSize: 12.5),
-          ),
-          if (puedeMejorar) ...[
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () => launchUrl(
-                  Uri.parse(PlanLimits.webUrl),
-                  mode: LaunchMode.externalApplication,
-                ),
-                style: FilledButton.styleFrom(backgroundColor: Mc.naranja),
-                icon: const Icon(Icons.upgrade, size: 16),
-                label: const Text('Mejorar plan',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
   Widget _statItem(int value, String label) => Expanded(
         child: Column(
           children: [
@@ -723,8 +625,6 @@ class _ProfileOverview {
   final int total;
   final int active;
   final int sold;
-  // Plan del usuario (derivado del último anuncio; fallback free).
-  final String plan;
   final bool profileFailed;
   final bool statsFailed;
 
@@ -733,7 +633,6 @@ class _ProfileOverview {
     required this.total,
     required this.active,
     required this.sold,
-    this.plan = 'free',
     this.profileFailed = false,
     this.statsFailed = false,
   });
