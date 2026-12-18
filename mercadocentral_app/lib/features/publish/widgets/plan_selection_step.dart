@@ -290,7 +290,7 @@ class _PlanSelectionStepState extends State<PlanSelectionStep> {
                           const Icon(
                             Icons.check_circle,
                             size: 18,
-                            color: Color(0xFF16A34A),
+                            color: Mc.naranjaOscuro,
                           ),
                           const SizedBox(width: 8),
                           Expanded(

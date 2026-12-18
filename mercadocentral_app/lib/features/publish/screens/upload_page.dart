@@ -169,6 +169,7 @@ class _UploadPageState extends State<UploadPage> {
                             onPressed: details.onStepContinue,
                             child: Text(
                                 isLastStep ? 'PUBLICAR ANUNCIO' : 'CONTINUAR',
+                                textAlign: TextAlign.center,
                                 style: const TextStyle(
                                     color: Colors.white,
                                     fontWeight: FontWeight.bold)),
