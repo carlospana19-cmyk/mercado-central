@@ -63,7 +63,7 @@ final List<_PlanInfo> _plans = [
         if (entry.key == 'free')
           'Vigencia de ${entry.value['vigenciaDias']} días',
         // Fotos: tope del plan (AppConfig.js maxFotos).
-        'Hasta ${entry.value['maxFotos']} fotos',
+        'Hasta ${entry.value['maxFotos']} fotos por anuncio',
         // IA: créditos de optimización por anuncio (publish-logic.js).
         if ((entry.value['limiteIA'] as int? ?? 0) > 0)
           '${entry.value['limiteIA']} optimización${entry.value['limiteIA'] == 1 ? '' : 'es'} con IA',
