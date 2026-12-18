@@ -419,8 +419,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
               color: const Color(0xFF5C6B66),
             ),
             IconButton.filled(
-              tooltip: 'Buscar anuncios',
-              onPressed: _openSearch,
+              tooltip: 'Abrir resultados y filtros',
+              onPressed: _explorarAnuncios,
               style: IconButton.styleFrom(
                 backgroundColor: Mc.naranja,
                 foregroundColor: const Color(0xFF122129),
@@ -455,23 +455,46 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       return;
     }
 
+    if (!mounted) return;
+    final origen = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Tomar foto'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Elegir de la galería'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (origen == null || !mounted) return;
+
     XFile? foto;
+    late final List<int> bytes;
     try {
       // Paridad con la web: máx 1024 px de lado y JPEG calidad 0.8.
       foto = await ImagePicker().pickImage(
-        source: ImageSource.camera,
+        source: origen,
         maxWidth: 1024,
         maxHeight: 1024,
         imageQuality: 80,
       );
+      if (foto == null || !mounted) return;
+      bytes = await foto.readAsBytes();
     } catch (_) {
-      _mostrarMensaje(
-          'No pudimos abrir la cámara. Revisa los permisos de la app.');
+      if (!mounted) return;
+      _mostrarMensaje('No pudimos abrir la imagen. Revisa los permisos o elige otra foto.');
       return;
     }
-    if (foto == null || !mounted) return; // el usuario cerró la cámara
-
-    final bytes = await foto.readAsBytes();
     if (!mounted) return;
     if (bytes.length > BusquedaVisualService.maxBytesFoto) {
       _mostrarMensaje(
