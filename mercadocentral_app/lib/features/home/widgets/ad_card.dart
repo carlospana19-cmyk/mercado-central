@@ -563,7 +563,7 @@ class AdCard extends StatelessWidget {
                   if (galeria.length >= 2)
                     Positioned(
                       right: compact ? 6 : 8,
-                      bottom: compact ? 6 : 8,
+                      top: compact ? 6 : 8,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 9,
