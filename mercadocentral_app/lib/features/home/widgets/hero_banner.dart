@@ -59,9 +59,9 @@ class _HeroBannerState extends State<HeroBanner> {
     },
     {
       'imagen': 'assets/images/hero-tarjetas.jpg',
-      'titulo': 'Esto ya se vende cerca de ti',
-      'resaltar': 'cerca de ti',
-      'subtitulo': '',
+      'titulo': 'La plataforma que reúne muchos mercados',
+      'resaltar': 'muchos mercados',
+      'subtitulo': 'Publica gratis o encuentra anuncios cerca de ti.',
     },
   ];
 

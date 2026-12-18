@@ -444,17 +444,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   /// Búsqueda visual IA (busqueda-visual.js de la web): cámara → foto
   /// comprimida (máx 1024 px, JPEG 0.8, máx 5 MB) → Edge Function en
-  /// producción `busqueda-visual` (la MISMA de la web, sin endpoints
+  /// producción `busqueda-visual-v2` (la MISMA de la web, sin endpoints
   /// nuevos) → el texto y la categoría devueltos rellenan el buscador y
   /// disparan la búsqueda automáticamente.
   Future<void> _buscarConFoto() async {
-    // Límite diario ANTES de abrir la cámara: bloquea en el uso 16.
-    if (await BusquedaVisualService.limiteAlcanzado()) {
-      _mostrarMensaje(
-          'Llegaste al límite diario de búsquedas por foto. Intenta mañana.');
-      return;
-    }
-
     if (!mounted) return;
     final origen = await showModalBottomSheet<ImageSource>(
       context: context,
@@ -537,10 +530,6 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (!mounted) return;
     _cerrarOverlay();
 
-    // Uso contado solo cuando la IA respondió bien (igual que la web).
-    await BusquedaVisualService.contarBusqueda();
-    if (!mounted) return;
-
     // Rellenar el texto + preseleccionar la categoría devuelta + ejecutar
     // la búsqueda automáticamente: la pantalla de resultados recibe
     // queryInicial (campo de texto relleno) y categoriaInicial (filtro
@@ -551,6 +540,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
         builder: (_) => ResultadosBusquedaPage(
           queryInicial: resultado.textoBusqueda,
           categoriaInicial: resultado.categoria,
+          fotoInicial: resultado,
         ),
       ),
     );

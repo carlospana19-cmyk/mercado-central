@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../features/search/models/category_catalog.dart';
 import '../config/app_config.dart';
@@ -19,7 +19,11 @@ class BusquedaVisualException implements Exception {
 /// Resultado de la IA: texto de búsqueda (≤80) y categoría ya casada con
 /// el catálogo maestro ('all' si la IA no devolvió una válida).
 class ResultadoVisual {
-  const ResultadoVisual({required this.textoBusqueda, required this.categoria});
+  const ResultadoVisual({required this.textoBusqueda, required this.categoria, this.marca, this.modelo, this.tipo});
+
+  final String? marca;
+  final String? modelo;
+  final String? tipo;
 
   final String textoBusqueda;
   final String categoria;
@@ -29,63 +33,17 @@ class ResultadoVisual {
 ///
 /// - La foto se comprime ANTES en el lado del cliente (máx 1024 px, JPEG 0.8,
 ///   máx 5 MB) y viaja como data URL.
-/// - Se llama a la Edge Function EN PRODUCCIÓN `busqueda-visual` (la MISMA
+/// - Se llama a la Edge Function EN PRODUCCIÓN `busqueda-visual-v2` (la MISMA
 ///   que usa la web): NO se crean endpoints nuevos.
-/// - Límite diario de 15 usos por dispositivo con SharedPreferences usando
-///   las mismas claves de la web (mc_bv_dia / mc_bv_n).
+/// - El cupo lo aplica Supabase por cuenta, compartido con la web.
 class BusquedaVisualService {
   BusquedaVisualService._();
-
-  /// Freno anti-abuso de la web: 15 búsquedas/día (bloquea en el uso 16).
-  static const int limiteDiario = 15;
 
   /// Máximo peso de la foto comprimida.
   static const int maxBytesFoto = 5 * 1024 * 1024; // 5 MB
 
   /// Timeout de la llamada a la Edge Function (spinner durante el proceso).
   static const Duration tiempoEspera = Duration(seconds: 20);
-
-  // Claves IDÉNTICAS a localStorage de la web (busqueda-visual.js).
-  static const String _claveDia = 'mc_bv_dia';
-  static const String _claveConteo = 'mc_bv_n';
-
-  /// Fecha en UTC con formato YYYY-MM-DD, igual que
-  /// new Date().toISOString().slice(0, 10) en la web.
-  static String _hoy() =>
-      DateTime.now().toUtc().toIso8601String().substring(0, 10);
-
-  /// true cuando el dispositivo agotó sus [limiteDiario] usos del día.
-  static Future<bool> limiteAlcanzado() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (prefs.getString(_claveDia) != _hoy()) return false;
-      final n = int.tryParse(prefs.getString(_claveConteo) ?? '') ?? 0;
-      return n >= limiteDiario;
-    } catch (_) {
-      return false; // sin persistencia no bloqueamos (igual que la web)
-    }
-  }
-
-  /// Cuenta un uso. La web lo hace justo después de que la IA respondió
-  /// bien; aquí igual (solo búsquedas exitosas consumen cupo).
-  static Future<void> contarBusqueda() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final esHoy = prefs.getString(_claveDia) == _hoy();
-      final previo =
-          esHoy ? (int.tryParse(prefs.getString(_claveConteo) ?? '') ?? 0) : 0;
-      await prefs.setString(_claveDia, _hoy());
-      await prefs.setString(_claveConteo, '${previo + 1}');
-    } catch (_) {
-      // Persistencia best-effort.
-    }
-  }
-
-  /// Los 10 nombres EXACTOS del catálogo maestro (category_catalog.dart),
-  /// el equivalente a leer las opciones del <select> de categorías que la
-  /// web le pasa a la IA para que elija una que exista.
-  static List<String> get nombresCategorias =>
-      [for (final c in fullCategoryCatalog) c.name];
 
   /// Casar el nombre devuelto por la IA con el catálogo (sin acentos ni
   /// mayúsculas, como normalizar() de la web). Devuelve el nombre EXACTO
@@ -99,22 +57,27 @@ class BusquedaVisualService {
     return 'all';
   }
 
-  /// POST a la Edge Function `busqueda-visual` con el data URL de la foto
+  /// POST a la Edge Function `busqueda-visual-v2` con el data URL de la foto
   /// y las categorías del catálogo. Lanza [BusquedaVisualException] con el
   /// mensaje del usuario cuando falla (red, 429/quota, timeout o servidor).
   static Future<ResultadoVisual> analizarFoto(String dataUrl) async {
     try {
+      final auth = Supabase.instance.client.auth;
+      var session = auth.currentSession;
+      if (session?.isExpired == true) session = (await auth.refreshSession()).session;
+      if (session == null) {
+        throw const BusquedaVisualException('Inicia sesión para buscar por foto.');
+      }
       final response = await http
           .post(
-            Uri.parse('${AppConfig.supabaseUrl}/functions/v1/busqueda-visual'),
+            Uri.parse('${AppConfig.supabaseUrl}/functions/v1/busqueda-visual-v2'),
             headers: {
               'Content-Type': 'application/json',
               'apikey': AppConfig.supabaseAnonKey,
-              'Authorization': 'Bearer ${AppConfig.supabaseAnonKey}',
+              'Authorization': 'Bearer ${session.accessToken}',
             },
             body: jsonEncode({
               'imagen': dataUrl,
-              'categorias': nombresCategorias,
             }),
           )
           .timeout(tiempoEspera);
@@ -132,7 +95,7 @@ class BusquedaVisualService {
             _mensajeDeError(response.statusCode, data));
       }
 
-      final texto = (data['texto_busqueda'] ?? '').toString().trim();
+      final texto = (data['texto_busqueda'] ?? data['tipo_producto'] ?? '').toString().trim();
       if (texto.isEmpty) {
         throw const BusquedaVisualException(
             'No se pudo analizar la foto. Intenta con otra.');
@@ -140,6 +103,9 @@ class BusquedaVisualService {
       return ResultadoVisual(
         textoBusqueda: texto,
         categoria: categoriaDelCatalogo(data['categoria']?.toString()),
+        marca: data['marca']?.toString(),
+        modelo: data['modelo']?.toString(),
+        tipo: data['tipo_producto']?.toString() ?? texto,
       );
     } on TimeoutException {
       throw const BusquedaVisualException(

@@ -1,3 +1,4 @@
+import { initReportAd } from './report-ad.js';
 import {COLUMNAS_DETALLE, galleryMarkup} from './detail-public.js';
 import { supabase } from './supabase-client.js';
 import { ReviewModal, hasUserReviewedSeller, getSellerReviews, getSellerReviewStats, generateReviewStatsHTML, generateReviewHTML } from './reviews-logic.js';
@@ -450,6 +451,8 @@ async function displayProductDetails(ad, openChat = false, galleryImages = []) {
     try {
         initDetailChatForm(ad);
     } catch(e) { console.warn('Error iniciando chat:', e); }
+
+    initReportAd(ad);
 
     // Configurar botón de reseñas (opcional)
     try {

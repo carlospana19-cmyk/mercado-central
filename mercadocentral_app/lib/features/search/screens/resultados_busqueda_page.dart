@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/services/busqueda_visual_service.dart';
 
 import '../../../core/services/buscador_service.dart';
 import '../../../core/utils/location_helper.dart';
@@ -25,10 +27,12 @@ class ResultadosBusquedaPage extends StatefulWidget {
     super.key,
     this.queryInicial = '',
     this.categoriaInicial = 'all',
+    this.fotoInicial,
   });
 
   final String queryInicial;
   final String categoriaInicial;
+  final ResultadoVisual? fotoInicial;
 
   @override
   State<ResultadosBusquedaPage> createState() =>
@@ -45,6 +49,9 @@ class _ResultadosBusquedaPageState extends State<ResultadosBusquedaPage> {
   int _visibles = BuscadorService.resultadosPorPagina;
   bool _cargando = true;
   String _error = '';
+  Map<String, dynamic>? _cursorVisual;
+  bool _cargandoMas = false;
+  int _solicitud = 0;
 
   @override
   void initState() {
@@ -82,25 +89,106 @@ class _ResultadosBusquedaPageState extends State<ResultadosBusquedaPage> {
   /// Misma carga que loadAndFilterResults: consulta completa (tope 200),
   /// ordenada en cliente, paginada en pantalla de 12 en 12.
   Future<void> _cargar() async {
+    final solicitud = ++_solicitud;
     setState(() {
+      _cursorVisual = null;
+      _cargandoMas = false;
       _cargando = true;
       _error = '';
       _visibles = BuscadorService.resultadosPorPagina;
     });
     try {
-      final resultados = await BuscadorService.buscar(_filtros);
-      if (!mounted) return;
+      final visual = _usaFoto ? await _paginaVisual() : null;
+      final resultados = visual?.$1 ?? await BuscadorService.buscar(_filtros);
+      if (!mounted || solicitud != _solicitud) return;
       setState(() {
         _resultados = resultados;
+        _cursorVisual = visual?.$2;
         _cargando = false;
       });
     } catch (e) {
       debugPrint('Error al obtener los anuncios: $e');
-      if (!mounted) return;
+      if (!mounted || solicitud != _solicitud) return;
       setState(() {
         _error = 'Hubo un error al cargar los anuncios.';
         _cargando = false;
       });
+    }
+  }
+
+  bool get _usaFoto => widget.fotoInicial != null &&
+      _filtros.texto.trim() == widget.queryInicial.trim();
+
+  Future<(List<Map<String, dynamic>>, Map<String, dynamic>?)> _paginaVisual(
+    [Map<String, dynamic>? cursor]
+  ) async {
+    final foto = widget.fotoInicial!;
+    final filtros = _filtros;
+    final client = Supabase.instance.client;
+    const tamano = BuscadorService.resultadosPorPagina;
+    final respuesta = await client.rpc('mc_busqueda_visual_atributos', params: {
+      'p_marca': foto.marca,
+      'p_modelo': foto.modelo,
+      'p_tipo': foto.tipo,
+      'p_categoria': filtros.categoria == 'all' ? null : filtros.categoria,
+      'p_categorias_seleccionadas': <String>[],
+      'p_filtrar_subcategoria': filtros.categoria != 'all',
+      'p_ubicacion': filtros.distrito.isNotEmpty
+          ? filtros.distrito
+          : filtros.provincia.isNotEmpty ? filtros.provincia : null,
+      'p_precio_min': filtros.precioMin,
+      'p_precio_max': filtros.precioMax,
+      'p_page_size': tamano + 1,
+      'p_sort_mode': filtros.orden,
+      'p_after_match_rank': cursor?['cursor_match_rank'],
+      'p_after_priority': cursor?['cursor_priority'],
+      'p_after_price': cursor?['cursor_price'],
+      'p_after_published_at': cursor?['cursor_published_at'],
+      'p_after_id': cursor?['cursor_id'],
+    });
+    final filas = List<Map<String, dynamic>>.from(respuesta as List);
+    final pagina = filas.take(tamano).toList();
+    if (pagina.isEmpty) return (<Map<String, dynamic>>[], null);
+    final ids = pagina.map((fila) => fila['anuncio_id']).toList();
+    var consulta = client.from('anuncios').select(
+      '*, imagenes(url_imagen), profiles(nombre_negocio, nombre_completo, url_foto_perfil)',
+    ).eq('activo', true).inFilter('id', ids);
+    if (filtros.condicion == 'Nuevo') {
+      consulta = consulta.filter('atributos_clave->>condicion', 'eq', 'Nuevo');
+    } else if (filtros.condicion == 'Usado') {
+      consulta = consulta.filter('atributos_clave->>condicion', 'like', 'Usado*');
+    }
+    final anuncios = await consulta;
+    final porId = {for (final anuncio in anuncios) anuncio['id'].toString(): anuncio};
+    return ([
+      for (final id in ids)
+        if (porId.containsKey(id.toString())) porId[id.toString()]!,
+    ], filas.length > tamano ? pagina.last : null);
+  }
+
+  Future<void> _masVisual() async {
+    if (_cargandoMas || _cursorVisual == null) return;
+    final solicitud = _solicitud;
+    setState(() => _cargandoMas = true);
+    try {
+      final pagina = await _paginaVisual(_cursorVisual);
+      if (!mounted || solicitud != _solicitud) return;
+      setState(() {
+        final vistos = _resultados.map((ad) => ad['id'].toString()).toSet();
+        _resultados = [..._resultados, ...pagina.$1.where(
+          (ad) => vistos.add(ad['id'].toString()),
+        )];
+        _cursorVisual = pagina.$2;
+        _visibles = _resultados.length;
+      });
+    } catch (_) {
+      if (mounted && solicitud == _solicitud) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo cargar más. Intenta de nuevo.')),
+        );
+      }
+    } finally {
+      if (mounted && solicitud == _solicitud) setState(() => _cargandoMas = false);
     }
   }
 
@@ -124,7 +212,7 @@ class _ResultadosBusquedaPageState extends State<ResultadosBusquedaPage> {
   Future<void> _aplicarFiltros(FiltrosBusqueda nuevos) async {
     setState(() => _filtros = nuevos);
     await nuevos.guardarComoUltimo();
-    _cargar();
+    if (mounted) _cargar();
   }
 
   /// "Quitar filtros": limpia texto, categoría, ubicación, precio y condición
@@ -469,6 +557,12 @@ class _ResultadosBusquedaPageState extends State<ResultadosBusquedaPage> {
         ),
       );
     }
+    if (total == 0 && _cursorVisual != null) {
+      return Center(child: TextButton(
+        onPressed: _cargandoMas ? null : _masVisual,
+        child: const Text('Buscar en más resultados por foto'),
+      ));
+    }
     if (total == 0) {
       final texto = _filtros.texto.trim();
       return Center(
@@ -531,7 +625,7 @@ class _ResultadosBusquedaPageState extends State<ResultadosBusquedaPage> {
       // es una fila de 2 tarjetas compactas; el item 0 es el resumen.
       child: ListView.builder(
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
-        itemCount: adsGridFilas(visibles) + 1, // +1: línea de resumen
+        itemCount: adsGridFilas(visibles) + 1 + (_cursorVisual == null ? 0 : 1),
         itemBuilder: (context, index) {
           if (index == 0) {
             return Padding(
@@ -543,6 +637,12 @@ class _ResultadosBusquedaPageState extends State<ResultadosBusquedaPage> {
                 style:
                     const TextStyle(fontSize: 12.5, color: Mc.grisSuave),
               ),
+            );
+          }
+          if (index > adsGridFilas(visibles)) {
+            return TextButton(
+              onPressed: _cargandoMas ? null : _masVisual,
+              child: Text(_cargandoMas ? 'Cargando…' : 'Cargar más'),
             );
           }
           return AdsGridRow(
