@@ -11,25 +11,88 @@ import 'home_page.dart';
 import 'login_page.dart';
 import 'theme/mc_colores.dart';
 
-void main() async {
+void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  runApp(const _AppStartup());
+}
 
-  // Locale español para los formatos de fecha de intl (Formatos.fechaCorta).
+Future<bool> _initializeApp() async {
   await initializeDateFormatting('es', null);
-
   await Supabase.initialize(
     url: AppConfig.supabaseUrl,
     anonKey: AppConfig.supabaseAnonKey,
   );
 
-  // Auth gate: solo abrir en Home si la sesión existe Y está vigente
-  // (renovable). Si estaba vencida y no renovable, SessionGuard la limpia
-  // y la app abre en Login (evita escribir como anon tras restaurar datos
-  // de una instalación anterior).
-  final startAtHome =
-      await SessionGuard.ensureFresh(Supabase.instance.client);
+  return SessionGuard.ensureFresh(Supabase.instance.client);
+}
 
-  runApp(MercadoCentralApp(startAtHome: startAtHome));
+class _AppStartup extends StatefulWidget {
+  const _AppStartup();
+
+  @override
+  State<_AppStartup> createState() => _AppStartupState();
+}
+
+class _AppStartupState extends State<_AppStartup> {
+  late Future<bool> _startup;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  void _start() {
+    _startup = _initializeApp();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<bool>(
+      future: _startup,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.done &&
+            snapshot.hasData) {
+          return MercadoCentralApp(startAtHome: snapshot.requireData);
+        }
+
+        final failed = snapshot.connectionState == ConnectionState.done;
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: AppConfig.appTitle,
+          theme: ThemeData(
+            colorScheme: ColorScheme.fromSeed(seedColor: Mc.naranja),
+            useMaterial3: true,
+          ),
+          home: Scaffold(
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!failed) const CircularProgressIndicator(),
+                    const SizedBox(height: 16),
+                    Text(
+                      failed
+                          ? 'No pudimos iniciar Mercados Central.'
+                          : 'Abriendo Mercados Central…',
+                      textAlign: TextAlign.center,
+                    ),
+                    if (failed)
+                      TextButton(
+                        onPressed: () => setState(_start),
+                        child: const Text('Reintentar'),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
 }
 
 class MercadoCentralApp extends StatefulWidget {
