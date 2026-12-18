@@ -60,6 +60,8 @@ final List<_PlanInfo> _plans = [
       badge: _planBadges[entry.key],
       color: _planColors[entry.key] ?? Mc.grisSuave,
       benefits: [
+        if (entry.key == 'free')
+          'Vigencia de ${entry.value['vigenciaDias']} días',
         // Fotos: tope del plan (AppConfig.js maxFotos).
         'Hasta ${entry.value['maxFotos']} fotos'
             '${entry.key == 'free' ? '' : ' + carrusel'}',
@@ -267,14 +269,16 @@ class _PlanSelectionStepState extends State<PlanSelectionStep> {
                           color: Mc.naranja,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          '${PlanLimits.vigenciaDiasFor(plan.id)} días',
-                          style: const TextStyle(color: Mc.grisSuave),
+                      if (plan.id != 'free') ...[
+                        const SizedBox(width: 8),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            '${PlanLimits.vigenciaDiasFor(plan.id)} días',
+                            style: const TextStyle(color: Mc.grisSuave),
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 10),
