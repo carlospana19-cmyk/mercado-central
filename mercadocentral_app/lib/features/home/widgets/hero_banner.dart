@@ -17,7 +17,7 @@ class HeroBanner extends StatefulWidget {
   /// CTA "Explorar anuncios" de la lámina 1: abre el listado de anuncios.
   final VoidCallback onExplorarAnuncios;
 
-  /// CTA "Publicar gratis" (ambas láminas): lleva a la pestaña Publicar.
+  /// CTA "Publicar gratis" de la lámina 2: lleva a la pestaña Publicar.
   final VoidCallback onPublicarGratis;
 
   @override
@@ -314,12 +314,9 @@ class _HeroBannerState extends State<HeroBanner> {
     );
   }
 
-  /// CTAs propios de cada lámina local: la 1 lleva dos, la 2 solo uno.
+  /// CTAs propios de cada lámina local: un botón por lámina.
   List<Widget> _ctasDeLamina(int index) => switch (index) {
-        0 => [
-            _ctaSecundario('Explorar anuncios', widget.onExplorarAnuncios),
-            _ctaPrimario('Publicar gratis', widget.onPublicarGratis),
-          ],
+        0 => [_ctaPrimario('Explorar anuncios', widget.onExplorarAnuncios)],
         _ => [_ctaPrimario('Publicar gratis', widget.onPublicarGratis)],
       };
 
@@ -329,25 +326,6 @@ class _HeroBannerState extends State<HeroBanner> {
       style: ElevatedButton.styleFrom(
         backgroundColor: Mc.naranja,
         foregroundColor: Colors.white,
-        minimumSize: const Size(0, 34),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
-      ),
-      child: Text(
-        texto,
-        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-      ),
-    );
-  }
-
-  Widget _ctaSecundario(String texto, VoidCallback onTap) {
-    return ElevatedButton(
-      onPressed: onTap,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.white,
-        foregroundColor: Mc.textoListas,
         minimumSize: const Size(0, 34),
         padding: const EdgeInsets.symmetric(horizontal: 14),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
