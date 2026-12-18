@@ -17,7 +17,7 @@ class HeroBanner extends StatefulWidget {
   /// CTA "Explorar anuncios" de la lámina 1: abre el listado de anuncios.
   final VoidCallback onExplorarAnuncios;
 
-  /// CTA "Publicar gratis" (primera lámina): lleva a la pestaña Publicar.
+  /// CTA "Publicar gratis" de la lámina 2: lleva a la pestaña Publicar.
   final VoidCallback onPublicarGratis;
 
   @override
@@ -59,9 +59,9 @@ class _HeroBannerState extends State<HeroBanner> {
     },
     {
       'imagen': 'assets/images/hero-tarjetas.jpg',
-      'titulo': 'La plataforma que reúne muchos mercados',
-      'resaltar': 'muchos mercados',
-      'subtitulo': 'Publica gratis o encuentra anuncios cerca de ti.',
+      'titulo': 'Esto ya se vende cerca de ti',
+      'resaltar': 'cerca de ti',
+      'subtitulo': '',
     },
   ];
 
@@ -272,20 +272,8 @@ class _HeroBannerState extends State<HeroBanner> {
                   ),
                 ),
               ],
-              if (index == 0) ...[
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    _ctaSecundario(
-                      'Explorar anuncios',
-                      widget.onExplorarAnuncios,
-                    ),
-                    _ctaPrimario('Publicar gratis', widget.onPublicarGratis),
-                  ],
-                ),
-              ],
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, runSpacing: 6, children: _ctasDeLamina(index)),
             ],
           ),
         ),
@@ -326,31 +314,18 @@ class _HeroBannerState extends State<HeroBanner> {
     );
   }
 
+  /// CTAs propios de cada lámina local: un botón por lámina.
+  List<Widget> _ctasDeLamina(int index) => switch (index) {
+        0 => [_ctaPrimario('Explorar anuncios', widget.onExplorarAnuncios)],
+        _ => [_ctaPrimario('Publicar gratis', widget.onPublicarGratis)],
+      };
+
   Widget _ctaPrimario(String texto, VoidCallback onTap) {
     return ElevatedButton(
       onPressed: onTap,
       style: ElevatedButton.styleFrom(
         backgroundColor: Mc.naranja,
         foregroundColor: Colors.white,
-        minimumSize: const Size(0, 34),
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
-      ),
-      child: Text(
-        texto,
-        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-      ),
-    );
-  }
-
-  Widget _ctaSecundario(String texto, VoidCallback onTap) {
-    return ElevatedButton(
-      onPressed: onTap,
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.white,
-        foregroundColor: Mc.textoListas,
         minimumSize: const Size(0, 34),
         padding: const EdgeInsets.symmetric(horizontal: 14),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,

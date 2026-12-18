@@ -60,15 +60,10 @@ final List<_PlanInfo> _plans = [
       badge: _planBadges[entry.key],
       color: _planColors[entry.key] ?? Mc.grisSuave,
       benefits: [
-        // Vigencia: 30 días para todos. El plan de pago pasa a gratis al
-        // cumplir su mes; el anuncio gratis se elimina al terminar.
         if (entry.key == 'free')
-          'Vigencia de ${entry.value['vigenciaDias']} días'
-        else
-          '${entry.value['vigenciaDias']} días de plan, luego pasa a gratis',
+          'Vigencia de ${entry.value['vigenciaDias']} días',
         // Fotos: tope del plan (AppConfig.js maxFotos).
-        'Hasta ${entry.value['maxFotos']} fotos'
-            '${entry.key == 'free' ? '' : ' + carrusel'}',
+        'Hasta ${entry.value['maxFotos']} fotos por anuncio',
         // IA: créditos de optimización por anuncio (publish-logic.js).
         if ((entry.value['limiteIA'] as int? ?? 0) > 0)
           '${entry.value['limiteIA']} optimización${entry.value['limiteIA'] == 1 ? '' : 'es'} con IA',
@@ -273,14 +268,16 @@ class _PlanSelectionStepState extends State<PlanSelectionStep> {
                           color: Mc.naranja,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          '${PlanLimits.vigenciaDiasFor(plan.id)} días',
-                          style: const TextStyle(color: Mc.grisSuave),
+                      if (plan.id != 'free') ...[
+                        const SizedBox(width: 8),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            '${PlanLimits.vigenciaDiasFor(plan.id)} días',
+                            style: const TextStyle(color: Mc.grisSuave),
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 10),
