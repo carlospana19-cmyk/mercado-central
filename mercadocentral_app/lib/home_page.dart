@@ -388,41 +388,46 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   // 🚀 BUSCADOR CONEXIÓN REAL
   Widget _buildSearchBubble() {
-    return GestureDetector(
-      onTap: _openSearch,
-      child: Container(
-        height: 45,
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(30),
-        ),
+    return Material(
+      color: Colors.white,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        height: 48,
         child: Row(
           children: [
-            const SizedBox(width: 20),
-            const Expanded(
-              child: Text(
-                'Buscar en Mercados Central',
-                style: TextStyle(color: Colors.grey, fontSize: 14),
-              ),
-            ),
-            // 📷 Búsqueda visual IA (busqueda-visual.js de la web): el botón
-            // de cámara vive DENTRO del campo, a la derecha, siempre visible.
-            GestureDetector(
-              onTap: _buscarConFoto,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                child: Icon(
-                  Icons.photo_camera_outlined,
-                  size: 20,
-                  color: Colors.grey,
+            Expanded(
+              child: TextButton(
+                onPressed: _openSearch,
+                style: TextButton.styleFrom(
+                  alignment: Alignment.centerLeft,
+                  foregroundColor: const Color(0xFF5C6B66),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  shape: const RoundedRectangleBorder(),
+                ),
+                child: const Text(
+                  '¿Qué buscas?',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.only(right: 16),
-              child: Icon(Icons.search, color: Colors.grey),
+            IconButton(
+              tooltip: 'Buscar por foto',
+              onPressed: _buscarConFoto,
+              icon: const Icon(Icons.photo_camera_outlined, size: 20),
+              color: const Color(0xFF5C6B66),
             ),
+            IconButton.filled(
+              tooltip: 'Buscar anuncios',
+              onPressed: _openSearch,
+              style: IconButton.styleFrom(
+                backgroundColor: Mc.naranja,
+                foregroundColor: const Color(0xFF122129),
+              ),
+              icon: const Icon(Icons.search, size: 20),
+            ),
+            const SizedBox(width: 4),
           ],
         ),
       ),
