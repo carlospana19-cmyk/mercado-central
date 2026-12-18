@@ -388,41 +388,46 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
 
   // 🚀 BUSCADOR CONEXIÓN REAL
   Widget _buildSearchBubble() {
-    return GestureDetector(
-      onTap: _openSearch,
-      child: Container(
-        height: 45,
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(30),
-        ),
+    return Material(
+      color: Colors.white,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        height: 48,
         child: Row(
           children: [
-            const SizedBox(width: 20),
-            const Expanded(
-              child: Text(
-                'Buscar en Mercados Central',
-                style: TextStyle(color: Colors.grey, fontSize: 14),
-              ),
-            ),
-            // 📷 Búsqueda visual IA (busqueda-visual.js de la web): el botón
-            // de cámara vive DENTRO del campo, a la derecha, siempre visible.
-            GestureDetector(
-              onTap: _buscarConFoto,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-                child: Icon(
-                  Icons.photo_camera_outlined,
-                  size: 20,
-                  color: Colors.grey,
+            Expanded(
+              child: TextButton(
+                onPressed: _openSearch,
+                style: TextButton.styleFrom(
+                  alignment: Alignment.centerLeft,
+                  foregroundColor: const Color(0xFF5C6B66),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  shape: const RoundedRectangleBorder(),
+                ),
+                child: const Text(
+                  '¿Qué buscas?',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ),
-            const Padding(
-              padding: EdgeInsets.only(right: 16),
-              child: Icon(Icons.search, color: Colors.grey),
+            IconButton(
+              tooltip: 'Buscar por foto',
+              onPressed: _buscarConFoto,
+              icon: const Icon(Icons.photo_camera_outlined, size: 20),
+              color: const Color(0xFF5C6B66),
             ),
+            IconButton.filled(
+              tooltip: 'Abrir resultados y filtros',
+              onPressed: _explorarAnuncios,
+              style: IconButton.styleFrom(
+                backgroundColor: Mc.naranja,
+                foregroundColor: const Color(0xFF122129),
+              ),
+              icon: const Icon(Icons.search, size: 20),
+            ),
+            const SizedBox(width: 4),
           ],
         ),
       ),
@@ -450,31 +455,68 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
       return;
     }
 
+    if (!mounted) return;
+    final origen = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Tomar foto'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Elegir de la galería'),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (origen == null || !mounted) return;
+
     XFile? foto;
+    late final List<int> bytes;
     try {
       // Paridad con la web: máx 1024 px de lado y JPEG calidad 0.8.
       foto = await ImagePicker().pickImage(
-        source: ImageSource.camera,
+        source: origen,
         maxWidth: 1024,
         maxHeight: 1024,
         imageQuality: 80,
       );
+      if (foto == null || !mounted) return;
+      bytes = await foto.readAsBytes();
     } catch (_) {
-      _mostrarMensaje(
-          'No pudimos abrir la cámara. Revisa los permisos de la app.');
+      if (!mounted) return;
+      _mostrarMensaje('No pudimos abrir la imagen. Revisa los permisos o elige otra foto.');
       return;
     }
-    if (foto == null || !mounted) return; // el usuario cerró la cámara
-
-    final bytes = await foto.readAsBytes();
     if (!mounted) return;
     if (bytes.length > BusquedaVisualService.maxBytesFoto) {
       _mostrarMensaje(
           'La foto es demasiado grande. Intenta con otra más ligera.');
       return;
     }
-    // dataURL JPEG que espera la Edge Function (data:image/jpeg;base64,...).
-    final dataUrl = 'data:image/jpeg;base64,${base64Encode(bytes)}';
+    // El selector de galería puede conservar PNG o WebP.
+    final String mime;
+    if (bytes.length >= 3 && bytes[0] == 255 && bytes[1] == 216 && bytes[2] == 255) {
+      mime = 'image/jpeg';
+    } else if (bytes.length >= 8 &&
+        bytes[0] == 137 && String.fromCharCodes(bytes.sublist(1, 4)) == 'PNG') {
+      mime = 'image/png';
+    } else if (bytes.length >= 12 &&
+        String.fromCharCodes(bytes.sublist(0, 4)) == 'RIFF' &&
+        String.fromCharCodes(bytes.sublist(8, 12)) == 'WEBP') {
+      mime = 'image/webp';
+    } else {
+      _mostrarMensaje('Elige una imagen JPG, PNG o WebP.');
+      return;
+    }
+    final dataUrl = 'data:$mime;base64,${base64Encode(bytes)}';
 
     // Spinner durante el proceso (overlay "Analizando tu foto…" de la web);
     // la llamada a la IA tiene timeout de 20 s.

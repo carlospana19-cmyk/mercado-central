@@ -245,6 +245,7 @@ class AdCard extends StatelessWidget {
               if (adId.isNotEmpty) ...[
                 const SizedBox(width: 6),
                 _FavoriteButton(
+                  key: ValueKey(adId),
                   anuncioId: adId,
                   onToggle: onFavoriteToggle,
                   size: 28,
@@ -519,17 +520,6 @@ class AdCard extends StatelessWidget {
                         ),
                       ),
                     ),
-                  // En la tarjeta compacta el corazón va junto al precio
-                  // (como en la web), nunca sobre la foto.
-                  if (adId.isNotEmpty && !compact)
-                    Positioned(
-                      top: 10,
-                      right: 10,
-                      child: _FavoriteButton(
-                        anuncioId: adId,
-                        onToggle: onFavoriteToggle,
-                      ),
-                    ),
                   // Botón "▶ Video" sobre la foto, solo si el anuncio tiene
                   // video (url_video no nulo). El tap no navega al detalle.
                   if (urlVideo.isNotEmpty)
@@ -573,7 +563,7 @@ class AdCard extends StatelessWidget {
                   if (galeria.length >= 2)
                     Positioned(
                       right: compact ? 6 : 8,
-                      bottom: compact ? 6 : 8,
+                      top: compact ? 6 : 8,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 9,
@@ -647,7 +637,16 @@ class AdCard extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (vendorPhoto != null && vendorPhoto.isNotEmpty)
+                      if (adId.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        _FavoriteButton(
+                          key: ValueKey(adId),
+                          anuncioId: adId,
+                          onToggle: onFavoriteToggle,
+                        ),
+                      ],
+                      if (vendorPhoto != null && vendorPhoto.isNotEmpty) ...[
+                        const SizedBox(width: 8),
                         Container(
                           width: 36,
                           height: 36,
@@ -661,6 +660,7 @@ class AdCard extends StatelessWidget {
                           ),
                           child: Tooltip(message: vendorName),
                         ),
+                      ],
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -739,6 +739,7 @@ class _FavoriteButton extends StatefulWidget {
   final Function(bool)? onToggle;
   final double size;
   const _FavoriteButton({
+    super.key,
     required this.anuncioId,
     this.onToggle,
     this.size = 34,
