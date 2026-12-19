@@ -8,6 +8,7 @@ import 'package:mercadocentral_app/core/config/app_config.dart';
 import 'package:mercadocentral_app/core/utils/formatos.dart';
 import 'package:mercadocentral_app/features/chat/screens/chat_page.dart';
 import 'package:mercadocentral_app/features/profile/screens/edit_ad_page.dart';
+import 'package:mercadocentral_app/core/l10n/catalog_language.dart';
 import '../../../core/services/review_service.dart';
 import '../../../theme/mc_colores.dart';
 import '../widgets/ad_spec_highlights.dart';
@@ -575,9 +576,9 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text(
-          'Detalles del Anuncio',
-          style: TextStyle(color: Colors.black),
+        title: Text(
+          context.catalogLabel('Detalles del Anuncio'),
+          style: const TextStyle(color: Colors.black),
         ),
         backgroundColor: Colors.white,
         elevation: 0,
@@ -883,6 +884,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
                           const SizedBox(height: 15),
                           AdSpecHighlights(
                             categoria: ad['categoria']?.toString() ?? '',
+                            subcategoria: ad['subcategoria']?.toString() ?? '',
                             attributes: attributes,
                           ),
                         ],

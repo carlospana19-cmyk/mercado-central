@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:mercadocentral_app/core/l10n/catalog_language.dart';
 
 import '../../../features/categorias/esquema_categorias.dart';
 import '../../../theme/mc_colores.dart';
@@ -34,12 +35,14 @@ bool _esValorMostrable(dynamic value) {
 /// un enlace "Ver más detalles ▾" que muestra TODAS y pasa a "Ver menos ▴".
 class AdSpecHighlights extends StatefulWidget {
   final String categoria;
+  final String subcategoria;
   final Map<String, dynamic> attributes;
 
   const AdSpecHighlights({
     super.key,
     required this.categoria,
     required this.attributes,
+    this.subcategoria = '',
   });
 
   @override
@@ -70,9 +73,15 @@ class _AdSpecHighlightsState extends State<AdSpecHighlights> {
 
     if (validEntries.isEmpty) return const SizedBox.shrink();
 
+    final fields = EsquemaCategorias.camposPara(widget.categoria, widget.subcategoria);
+    final options = {for (final field in fields) field.key: field.opciones};
     final filas = <Widget>[];
     for (var i = 0; i < validEntries.length; i++) {
       final entry = validEntries[i];
+      final value = entry.value.toString();
+      final displayValue = options[entry.key]?.contains(value) == true
+          ? context.catalogLabel(value)
+          : value;
       final visible = _expandido || i < _filasVisibles;
       if (!visible) continue;
       filas.add(
@@ -84,7 +93,7 @@ class _AdSpecHighlightsState extends State<AdSpecHighlights> {
               SizedBox(
                 width: 150,
                 child: Text(
-                  EsquemaCategorias.etiquetaDetalle(entry.key),
+                  context.catalogLabel(EsquemaCategorias.etiquetaDetalle(entry.key)),
                   style: const TextStyle(
                     fontSize: 13,
                     color: Mc.grisSuave,
@@ -94,7 +103,7 @@ class _AdSpecHighlightsState extends State<AdSpecHighlights> {
               ),
               Expanded(
                 child: Text(
-                  entry.value.toString(),
+                  displayValue,
                   style: const TextStyle(
                     fontSize: 14,
                     color: Mc.textoListas,
@@ -131,7 +140,7 @@ class _AdSpecHighlightsState extends State<AdSpecHighlights> {
                   : Icons.keyboard_arrow_down,
               size: 18,
             ),
-            label: Text(_expandido ? 'Ver menos ▴' : 'Ver más detalles ▾'),
+            label: Text(context.catalogLabel(_expandido ? 'Ver menos' : 'Ver más detalles')),
             style: TextButton.styleFrom(
               foregroundColor: Mc.naranjaOscuro,
               textStyle: const TextStyle(

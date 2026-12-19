@@ -2,6 +2,7 @@ import 'package:mercadocentral_app/core/l10n/app_language.dart';
 // Archivo: lib/features/search/screens/all_categories_page.dart
 import 'package:flutter/material.dart';
 import 'package:mercadocentral_app/theme/mc_colores.dart';
+import 'package:mercadocentral_app/core/l10n/catalog_language.dart';
 import '../models/category_catalog.dart'; // Importa el catálogo del paso 1
 
 class AllCategoriesPage extends StatelessWidget {
@@ -30,7 +31,7 @@ class AllCategoriesPage extends StatelessWidget {
             collapsedBackgroundColor: Colors.white,
             // 1. Título de la categoría principal (con icono grande)
             leading: Icon(category.icon, color: Mc.naranja, size: 28),
-            title: Text(category.name,
+            title: Text(context.catalogLabel(category.name),
                 style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
@@ -44,7 +45,7 @@ class AllCategoriesPage extends StatelessWidget {
               return ListTile(
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 50, vertical: 0),
-                title: Text(subcategory,
+                title: Text(context.catalogLabel(subcategory),
                     style:
                         const TextStyle(fontSize: 14, color: Colors.black54)),
                 onTap: () {

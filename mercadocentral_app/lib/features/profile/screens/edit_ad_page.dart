@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:mercadocentral_app/core/l10n/catalog_language.dart';
 import '../../../core/utils/location_helper.dart';
 import '../../../features/categorias/esquema_categorias.dart';
 
@@ -319,10 +320,10 @@ class _EditAdPageState extends State<EditAdPage> {
       return DropdownButtonFormField<String>(
         initialValue: campo.opciones!.contains(current) ? current : null,
         isExpanded: true,
-        decoration: _decoration(campo.etiqueta),
+        decoration: _decoration(context.catalogLabel(campo.etiqueta)),
         items: campo.opciones!
             .map((option) =>
-                DropdownMenuItem(value: option, child: Text(option)))
+                DropdownMenuItem(value: option, child: Text(context.catalogLabel(option))))
             .toList(),
         onChanged: (value) => setState(() {
           if (value == null) {
@@ -339,7 +340,7 @@ class _EditAdPageState extends State<EditAdPage> {
         controller: _textAttrControllers[campo.key] ??=
             TextEditingController(text: current),
         readOnly: true,
-        decoration: _decoration(campo.etiqueta),
+        decoration: _decoration(context.catalogLabel(campo.etiqueta)),
         onTap: () async {
           final elegida = await showDatePicker(
             context: context,
@@ -359,7 +360,7 @@ class _EditAdPageState extends State<EditAdPage> {
           TextEditingController(text: current),
       keyboardType:
           campo.esNumerico ? TextInputType.number : TextInputType.text,
-      decoration: _decoration(campo.etiqueta, hint: campo.placeholder),
+      decoration: _decoration(context.catalogLabel(campo.etiqueta), hint: campo.placeholder == null ? null : context.catalogLabel(campo.placeholder!)),
     );
   }
 
@@ -536,16 +537,16 @@ class _EditAdPageState extends State<EditAdPage> {
               child: ListView(
                 padding: const EdgeInsets.all(20),
                 children: [
-                  _section(Icons.sell_outlined, 'Clasificación y lugar'),
+                  _section(Icons.sell_outlined, context.catalogLabel('Clasificación y lugar')),
                   DropdownButtonFormField<String>(
                     initialValue: _category,
                     isExpanded: true,
-                    decoration: _decoration('Categoría principal *'),
+                    decoration: _decoration(context.catalogLabel('Categoría principal *')),
                     items: fullCategoryCatalog
                         .map(
                           (item) => DropdownMenuItem(
                             value: item.name,
-                            child: Text(item.name),
+                            child: Text(context.catalogLabel(item.name)),
                           ),
                         )
                         .toList(),
@@ -575,10 +576,10 @@ class _EditAdPageState extends State<EditAdPage> {
                         ? _subcategory
                         : null,
                     isExpanded: true,
-                    decoration: _decoration('Subcategoría'),
+                    decoration: _decoration(context.catalogLabel('Subcategoría')),
                     items: subcategories
                         .map((sub) =>
-                            DropdownMenuItem(value: sub, child: Text(sub)))
+                            DropdownMenuItem(value: sub, child: Text(context.catalogLabel(sub))))
                         .toList(),
                     onChanged: subcategories.isEmpty
                         ? null

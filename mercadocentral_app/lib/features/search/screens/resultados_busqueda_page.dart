@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:mercadocentral_app/core/l10n/catalog_language.dart';
 import '../../../core/services/busqueda_visual_service.dart';
 
 import '../../../core/services/buscador_service.dart';
@@ -287,7 +288,7 @@ class _ResultadosBusquedaPageState extends State<ResultadosBusquedaPage> {
           _filtros.texto.trim().isNotEmpty
               ? 'Resultados para "${_filtros.texto.trim()}"'
               : _filtros.categoria != 'all'
-                  ? _filtros.categoria
+                  ? context.catalogLabel(_filtros.categoria)
                   : 'Todos los anuncios',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
@@ -357,7 +358,7 @@ class _ResultadosBusquedaPageState extends State<ResultadosBusquedaPage> {
       chips.add(_chipActivo(label: texto, criterio: 'texto'));
     }
     if (_filtros.categoria != 'all') {
-      chips.add(_chipActivo(label: _filtros.categoria, criterio: 'categoria'));
+      chips.add(_chipActivo(label: context.catalogLabel(_filtros.categoria), criterio: 'categoria'));
     }
     final ubicacionEtiqueta = _filtros.distrito.trim().isNotEmpty
         ? '${_filtros.distrito.trim()}, ${_filtros.provincia.trim()}'
@@ -429,8 +430,8 @@ class _ResultadosBusquedaPageState extends State<ResultadosBusquedaPage> {
           children: [
             Icon(Icons.tune, size: 15, color: Colors.white),
             SizedBox(width: 5),
-            Text(
-              'Filtros',
+            AppText(
+              'Filtros', 'Filters',
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w600,
@@ -803,7 +804,7 @@ class _PanelFiltrosState extends State<_PanelFiltros> {
                       value: 'all', child: AppText('Todas las categorías', "All categories")),
                   ...fullCategoryCatalog.map(
                     (c) =>
-                        DropdownMenuItem(value: c.name, child: Text(c.name)),
+                        DropdownMenuItem(value: c.name, child: Text(context.catalogLabel(c.name))),
                   ),
                 ],
                 onChanged: (v) => setState(() => _categoria = v ?? 'all'),
@@ -868,8 +869,8 @@ class _PanelFiltrosState extends State<_PanelFiltros> {
               const SizedBox(height: 14),
 
               // Condición (attr.condicion de publish-logic.js: Nuevo / Usado).
-              const Text(
-                'Condición',
+              const AppText(
+                'Condición', 'Condition',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -882,7 +883,7 @@ class _PanelFiltrosState extends State<_PanelFiltros> {
                 children: [
                   for (final valor in const ['', 'Nuevo', 'Usado'])
                     ChoiceChip(
-                      label: Text(valor.isEmpty ? 'Todas' : valor),
+                      label: Text(context.catalogLabel(valor.isEmpty ? 'Todas' : valor)),
                       selected: _condicion == valor,
                       selectedColor: const Color(0xFFFFF1E8),
                       checkmarkColor: Mc.naranjaOscuro,

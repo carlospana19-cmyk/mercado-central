@@ -18,6 +18,7 @@ import 'package:mercadocentral_app/features/profile/screens/profile_page.dart';
 import 'package:mercadocentral_app/features/favorites/screens/favorites_page.dart';
 import 'package:mercadocentral_app/features/chat/screens/chat_page.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:mercadocentral_app/core/l10n/catalog_language.dart';
 
 const _englishNavLabels = {0: 'Home', 1: 'Favorites', 3: 'Chats', 4: 'Profile'};
 
@@ -678,7 +679,7 @@ class _CategoryCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                name,
+                context.catalogLabel(name),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,

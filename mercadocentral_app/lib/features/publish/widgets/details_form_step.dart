@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:mercadocentral_app/core/l10n/catalog_language.dart';
 import '../../../core/config/app_config.dart';
 import '../../../features/categorias/esquema_categorias.dart';
 import '../../../features/planes/plan_limits.dart';
@@ -266,11 +267,11 @@ class _DetailsFormStepState extends State<DetailsFormStep> {
     final current = _attrs[campo.key]?.toString();
     if (campo.opciones != null) {
       return DropdownButtonFormField<String>(
-        decoration: _decoration(campo.etiqueta),
+        decoration: _decoration(context.catalogLabel(campo.etiqueta)),
         isExpanded: true,
         initialValue: campo.opciones!.contains(current) ? current : null,
         items: campo.opciones!
-            .map((o) => DropdownMenuItem(value: o, child: Text(o)))
+            .map((o) => DropdownMenuItem(value: o, child: Text(context.catalogLabel(o))))
             .toList(),
         onChanged: (v) => _updateAttribute(campo.key, v),
       );
@@ -278,7 +279,7 @@ class _DetailsFormStepState extends State<DetailsFormStep> {
     if (campo.esFecha) {
       // Campo date de la web (communitySubcategories: fecha_evento).
       return TextFormField(
-        decoration: _decoration(campo.etiqueta),
+        decoration: _decoration(context.catalogLabel(campo.etiqueta)),
         controller: TextEditingController(text: current),
         readOnly: true,
         onTap: () async {
@@ -295,7 +296,7 @@ class _DetailsFormStepState extends State<DetailsFormStep> {
       );
     }
     return TextFormField(
-      decoration: _decoration(campo.etiqueta, hint: campo.placeholder),
+      decoration: _decoration(context.catalogLabel(campo.etiqueta), hint: campo.placeholder == null ? null : context.catalogLabel(campo.placeholder!)),
       keyboardType:
           campo.esNumerico ? TextInputType.number : TextInputType.text,
       initialValue: current,
@@ -378,7 +379,7 @@ class _DetailsFormStepState extends State<DetailsFormStep> {
           isExpanded: true,
           initialValue: cat,
           items: fullCategoryCatalog
-              .map((c) => DropdownMenuItem(value: c.name, child: Text(c.name)))
+              .map((c) => DropdownMenuItem(value: c.name, child: Text(context.catalogLabel(c.name))))
               .toList(),
           onChanged: (val) {
             setState(() {
@@ -395,7 +396,7 @@ class _DetailsFormStepState extends State<DetailsFormStep> {
           isExpanded: true,
           initialValue: subcategories.contains(sub) ? sub : null,
           items: subcategories
-              .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+              .map((s) => DropdownMenuItem(value: s, child: Text(context.catalogLabel(s))))
               .toList(),
           onChanged: subcategories.isEmpty
               ? null
@@ -548,7 +549,7 @@ class _DetailsFormStepState extends State<DetailsFormStep> {
         // única fuente espejo de publish-logic.js y publicar.html).
         if (campos.isNotEmpty)
           _attributeGrid(
-            EsquemaCategorias.tituloSeccion(
+            context.specificationsFor(
               cat ?? '',
               (widget.formData['subcategoria'] ?? '').toString(),
             ),
