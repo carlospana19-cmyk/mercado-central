@@ -816,7 +816,7 @@ class _PanelFiltrosState extends State<_PanelFiltros> {
               DropdownButtonFormField<String>(
                 key: ValueKey('prov_$_provincia'),
                 initialValue: _provincia.isEmpty ? null : _provincia,
-                decoration: _decoration('Provincia'),
+                decoration: _decoration(context.tr('Provincia', 'Province')),
                 hint: const AppText('Toda la república', "Nationwide"),
                 items: LocationHelper.getProvinces()
                     .map((p) => DropdownMenuItem(value: p, child: Text(p)))
@@ -833,7 +833,7 @@ class _PanelFiltrosState extends State<_PanelFiltros> {
               DropdownButtonFormField<String>(
                 key: ValueKey('dist_$_provincia'),
                 initialValue: _distrito.isEmpty ? null : _distrito,
-                decoration: _decoration('Corregimiento / Distrito'),
+                decoration: _decoration(context.tr('Corregimiento / Distrito', 'Township / District')),
                 hint: const AppText('Toda la provincia', "Entire province"),
                 items: _provincia.isEmpty
                     ? null

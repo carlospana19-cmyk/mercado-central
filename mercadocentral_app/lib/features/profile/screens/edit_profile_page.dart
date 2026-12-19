@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/services/profile_photo_service.dart';
 import '../../../core/utils/location_helper.dart';
@@ -45,6 +46,14 @@ class _EditProfilePageState extends State<EditProfilePage> {
     'negocio': 'Negocio',
     'empresa': 'Empresa',
     'otro': 'Otro',
+  };
+
+  static const _englishBusinessTypes = {
+    'persona-natural': 'Individual',
+    'tienda': 'Store',
+    'negocio': 'Business',
+    'empresa': 'Company',
+    'otro': 'Other',
   };
 
   /// Normaliza el valor guardado al canónico de la web: minúsculas y guion
@@ -108,7 +117,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
             : null;
       }
     } catch (error) {
-      _showMessage('No se pudo cargar el perfil: $error', isError: true);
+      if (!mounted) return;
+      _showMessage(context.tr('No se pudo cargar el perfil: $error', 'Could not load your profile: $error'), isError: true);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -129,7 +139,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
       if (!mounted) return;
       if (photoUrl != null) {
         setState(() => _photoUrl = photoUrl);
-        _showMessage('Foto de perfil actualizada.');
+        _showMessage(context.tr('Foto de perfil actualizada.', 'Profile photo updated.'));
       }
     } on ProfilePhotoException catch (error) {
       _showMessage(error.mensaje, isError: true);
@@ -142,7 +152,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     if (!_formKey.currentState!.validate()) return;
     final user = _client.auth.currentUser;
     if (user == null) {
-      _showMessage('Inicia sesión para guardar tu perfil.', isError: true);
+      _showMessage(context.tr('Inicia sesión para guardar tu perfil.', 'Sign in to save your profile.'), isError: true);
       return;
     }
 
@@ -167,11 +177,11 @@ class _EditProfilePageState extends State<EditProfilePage> {
       });
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Perfil actualizado correctamente.')),
+        const SnackBar(content: AppText('Perfil actualizado correctamente.', 'Profile updated.')),
       );
       Navigator.pop(context, true);
     } catch (error) {
-      _showMessage('No se pudo guardar el perfil: $error', isError: true);
+      _showMessage(context.tr('No se pudo guardar el perfil: $error', 'Could not save your profile: $error'), isError: true);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -219,7 +229,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FA),
       appBar: AppBar(
-        title: const Text('Editar mi perfil'),
+        title: const AppText('Editar mi perfil', 'Edit my profile'),
         backgroundColor: Colors.white,
         foregroundColor: Mc.texto,
         surfaceTintColor: Colors.transparent,
@@ -274,13 +284,13 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       ],
                     ),
                   ),
-                  _sectionTitle('Información personal'),
+                  _sectionTitle(context.tr('Información personal', 'Personal information')),
                   TextFormField(
                     controller: _nameController,
                     maxLength: 100,
-                    decoration: _decoration('Nombre completo'),
+                    decoration: _decoration(context.tr('Nombre completo', 'Full name')),
                     validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Ingresa tu nombre completo.'
+                        ? context.tr('Ingresa tu nombre completo.', 'Enter your full name.')
                         : null,
                   ),
                   const SizedBox(height: 12),
@@ -290,16 +300,16 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     keyboardType: TextInputType.emailAddress,
                     textCapitalization: TextCapitalization.none,
                     decoration: _decoration(
-                      'Correo electrónico',
-                      hint: 'Tu email',
-                    ).copyWith(helperText: 'No se puede cambiar desde aquí'),
+                      context.tr('Correo electrónico', 'Email address'),
+                      hint: context.tr('Tu email', 'Your email'),
+                    ).copyWith(helperText: context.tr('No se puede cambiar desde aquí', 'You can’t change this here')),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _phoneController,
                     keyboardType: TextInputType.phone,
                     maxLength: 20,
-                    decoration: _decoration('Teléfono', hint: '+507 1234-5678'),
+                    decoration: _decoration(context.tr('Teléfono', 'Phone'), hint: '+507 1234-5678'),
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -308,22 +318,22 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     maxLength: 20,
                     decoration: _decoration('WhatsApp', hint: '+507 1234-5678'),
                   ),
-                  _sectionTitle('Información de negocio'),
+                  _sectionTitle(context.tr('Información de negocio', 'Business information')),
                   TextFormField(
                     controller: _businessController,
                     maxLength: 100,
-                    decoration: _decoration('Nombre del negocio o marca'),
+                    decoration: _decoration(context.tr('Nombre del negocio o marca', 'Business or brand name')),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     initialValue: _businessType.isEmpty
                         ? null
                         : _businessType,
-                    decoration: _decoration('Tipo de negocio'),
+                    decoration: _decoration(context.tr('Tipo de negocio', 'Business type')),
                     items: _businessTypes.entries
                         .map((entry) => DropdownMenuItem(
                               value: entry.key,
-                              child: Text(entry.value),
+                              child: Text(context.tr(entry.value, _englishBusinessTypes[entry.key]!)),
                             ))
                         .toList(),
                     onChanged: (value) =>
@@ -335,15 +345,15 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     maxLength: 500,
                     maxLines: 4,
                     decoration: _decoration(
-                      'Descripción / Bio',
-                      hint: 'Cuéntanos sobre tu negocio o marca...',
+                      context.tr('Descripción / Bio', 'Description / Bio'),
+                      hint: context.tr('Cuéntanos sobre tu negocio o marca...', 'Tell us about your business or brand…'),
                     ),
                   ),
-                  _sectionTitle('Ubicación'),
+                  _sectionTitle(context.tr('Ubicación', 'Location')),
                   DropdownButtonFormField<String>(
                     initialValue:
                         provinces.contains(_province) ? _province : null,
-                    decoration: _decoration('Provincia'),
+                    decoration: _decoration(context.tr('Provincia', 'Province')),
                     items: provinces
                         .map((province) => DropdownMenuItem(
                               value: province,
@@ -360,7 +370,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     key: ValueKey(_province),
                     initialValue:
                         districts.contains(_district) ? _district : null,
-                    decoration: _decoration('Distrito'),
+                    decoration: _decoration(context.tr('Distrito', 'District')),
                     items: districts
                         .map((district) => DropdownMenuItem(
                               value: district,
@@ -390,7 +400,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                               ),
                             )
                           : const Icon(Icons.save_outlined),
-                      label: Text(_saving ? 'Guardando...' : 'Guardar cambios'),
+                      label: Text(_saving ? context.tr('Guardando...', 'Saving…') : context.tr('Guardar cambios', 'Save changes')),
                     ),
                   ),
                 ],

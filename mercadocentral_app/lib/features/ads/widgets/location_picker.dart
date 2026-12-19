@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import '../../../core/utils/location_helper.dart';
 
 class LocationPicker extends StatefulWidget {
@@ -23,7 +24,7 @@ class _LocationPickerState extends State<LocationPicker> {
     return Column(
       children: [
         DropdownButtonFormField<String>(
-          decoration: const InputDecoration(labelText: 'Provincia'),
+          decoration: InputDecoration(labelText: context.tr('Provincia', 'Province')),
           initialValue: _selectedProvince,
           items: LocationHelper.getProvinces()
               .map((p) => DropdownMenuItem(value: p, child: Text(p)))
@@ -38,9 +39,9 @@ class _LocationPickerState extends State<LocationPicker> {
         ),
         const SizedBox(height: 15),
         DropdownButtonFormField<String>(
-          decoration: const InputDecoration(labelText: 'Distrito'),
+          decoration: InputDecoration(labelText: context.tr('Distrito', 'District')),
           initialValue: _selectedDistrict,
-          disabledHint: const Text('Selecciona una provincia primero'),
+          disabledHint: const AppText('Selecciona una provincia primero', 'Select a province first'),
           items: _selectedProvince == null
               ? null
               : LocationHelper.getDistricts(_selectedProvince!)
