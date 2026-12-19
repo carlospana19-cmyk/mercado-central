@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import '../../../core/l10n/app_language.dart';
 import 'package:geocoding/geocoding.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../../core/utils/location_helper.dart';
@@ -166,8 +167,8 @@ class _LocationMapPickerState extends State<LocationMapPicker> {
           children: [
             Icon(Icons.map_outlined, size: 18, color: Mc.naranja),
             SizedBox(width: 8),
-            Text(
-              'Ubicación en el mapa',
+            AppText(
+              'Ubicación en el mapa', 'Location on the map',
               style: TextStyle(fontWeight: FontWeight.w700, color: Mc.texto),
             ),
           ],

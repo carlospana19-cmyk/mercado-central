@@ -2,20 +2,24 @@ import 'package:flutter/material.dart';
 
 import '../../core/l10n/app_language.dart';
 import 'terms_content.dart';
+import 'privacy_content.dart';
 
 class TermsPage extends StatelessWidget {
-  const TermsPage({super.key});
+  const TermsPage({super.key, this.privacy = false});
 
-  static Future<void> open(BuildContext context) async {
+  final bool privacy;
+
+  static Future<void> open(BuildContext context, {bool privacy = false}) async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const TermsPage()),
+      MaterialPageRoute<void>(builder: (_) => TermsPage(privacy: privacy)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final title = termsContent.first;
+    final content = privacy ? privacyContent : termsContent;
+    final title = content.first;
 
     return Scaffold(
       appBar: AppBar(
@@ -29,7 +33,7 @@ class TermsPage extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
               children: [
-                for (final block in termsContent.skip(1))
+                for (final block in content.skip(1))
                   Padding(
                     padding: EdgeInsets.only(
                       top: block.tag == 'h2' ? 16 : 0,

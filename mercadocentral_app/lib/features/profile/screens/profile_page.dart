@@ -376,7 +376,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   Icons.privacy_tip_outlined,
                   context.tr('Política de Privacidad', "Privacy policy"),
                   context.tr('Cómo usamos y protegemos tus datos.', "How we use and protect your data."),
-                  () => Enlaces.abrirWeb(context, AppConfig.urlPrivacidad),
+                  () => TermsPage.open(context, privacy: true),
                 ),
                 const SizedBox(height: 22),
                 _menuItem(

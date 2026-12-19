@@ -237,6 +237,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
           )
         : navIcon;
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: () {
         // 🚀 FORZAMOS LA RECARGA SI TOCAN FAVORITOS
         if (index == 1) {

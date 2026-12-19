@@ -4,8 +4,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'core/config/app_config.dart';
-import 'core/utils/enlaces.dart';
 import 'features/auth/paso_verificacion_otp.dart';
 import 'features/legal/terms_page.dart';
 import 'theme/mc_colores.dart';
@@ -425,8 +423,7 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
                               style:
                                   TextStyle(color: Mc.grisSuave, fontSize: 12)),
                           TextButton(
-                            onPressed: () => Enlaces.abrirWeb(
-                                context, AppConfig.urlPrivacidad),
+                            onPressed: () => TermsPage.open(context, privacy: true),
                             child: const AppText(
                               'Política de Privacidad', "Privacy policy",
                               style:
