@@ -367,7 +367,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
                   children: [
                     Text(
                         _selectedCategory == 'Todos'
-                            ? 'Últimos Anuncios'
+                            ? context.tr('Últimos Anuncios', 'Latest Listings')
                             : 'En $_selectedCategory',
                         style: const TextStyle(
                             fontSize: 18, fontWeight: FontWeight.bold)),

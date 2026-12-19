@@ -7,6 +7,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'core/config/app_config.dart';
 import 'core/utils/enlaces.dart';
 import 'features/auth/paso_verificacion_otp.dart';
+import 'features/legal/terms_page.dart';
 import 'theme/mc_colores.dart';
 
 class LoginPage extends StatefulWidget {
@@ -413,8 +414,7 @@ class _LoginPageState extends State<LoginPage> with WidgetsBindingObserver {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           TextButton(
-                            onPressed: () => Enlaces.abrirWeb(
-                                context, AppConfig.urlTerminos),
+                            onPressed: () => TermsPage.open(context),
                             child: const AppText(
                               'Términos y Condiciones', "Terms and conditions",
                               style:

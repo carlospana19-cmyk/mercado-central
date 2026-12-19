@@ -9,6 +9,7 @@ import '../../../core/utils/session_guard.dart';
 import '../../../theme/mc_colores.dart';
 import '../../chat/screens/chat_page.dart';
 import '../../favorites/screens/favorites_page.dart';
+import '../../legal/terms_page.dart';
 import '../widgets/delete_account_dialog.dart';
 import 'edit_profile_page.dart';
 import 'my_ads_page.dart';
@@ -369,7 +370,7 @@ class _ProfilePageState extends State<ProfilePage> {
                   Icons.description_outlined,
                   context.tr('Términos y Condiciones', "Terms and conditions"),
                   context.tr('Reglas de uso de la plataforma.', "Rules for using the marketplace."),
-                  () => Enlaces.abrirWeb(context, AppConfig.urlTerminos),
+                  () => TermsPage.open(context),
                 ),
                 _menuItem(
                   Icons.privacy_tip_outlined,
