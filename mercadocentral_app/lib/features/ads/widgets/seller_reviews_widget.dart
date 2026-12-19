@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/l10n/app_language.dart';
 import '../../../core/services/review_service.dart';
 import '../../../theme/mc_colores.dart';
 
@@ -51,7 +52,7 @@ class _SellerReviewsWidgetState extends State<SellerReviewsWidget> {
           );
         }
         if (snapshot.hasError || !snapshot.hasData) {
-          return const Text('No se pudieron cargar las reseñas.');
+          return const AppText('No se pudieron cargar las reseñas.', 'Could not load reviews.');
         }
 
         final data = snapshot.data!;
@@ -69,8 +70,8 @@ class _SellerReviewsWidgetState extends State<SellerReviewsWidget> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Opiniones sobre el vendedor',
+              const AppText(
+                'Opiniones sobre el vendedor', 'Seller reviews',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
@@ -80,8 +81,8 @@ class _SellerReviewsWidgetState extends State<SellerReviewsWidget> {
                   const SizedBox(width: 6),
                   Text(
                     total == 0
-                        ? 'Sin reseñas todavía'
-                        : '${average.toStringAsFixed(1)} · $total reseñas',
+                        ? context.tr('Sin reseñas todavía', 'No reviews yet')
+                        : context.tr('${average.toStringAsFixed(1)} · $total reseñas', '${average.toStringAsFixed(1)} · $total reviews'),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ],
@@ -97,7 +98,7 @@ class _SellerReviewsWidgetState extends State<SellerReviewsWidget> {
                   child: OutlinedButton.icon(
                     onPressed: widget.onLeaveReview,
                     icon: const Icon(Icons.star_outline),
-                    label: const Text('Calificar al vendedor'),
+                    label: const AppText('Calificar al vendedor', 'Rate the seller'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Mc.naranjaOscuro,
                       side: const BorderSide(color: Mc.naranja),
@@ -116,7 +117,7 @@ class _SellerReviewsWidgetState extends State<SellerReviewsWidget> {
     final reviewer = review['reviewer'] is Map
         ? Map<String, dynamic>.from(review['reviewer'] as Map)
         : <String, dynamic>{};
-    final name = (reviewer['nombre_negocio'] ?? 'Usuario').toString();
+    final name = (reviewer['nombre_negocio'] ?? context.tr('Usuario', 'User')).toString();
     final photo = reviewer['url_foto_perfil']?.toString();
     final rating = (review['rating'] as num?)?.toInt() ?? 0;
     final date = DateTime.tryParse(review['created_at']?.toString() ?? '');

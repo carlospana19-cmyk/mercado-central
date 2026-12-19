@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/l10n/app_language.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/services/report_service.dart';
@@ -31,11 +32,11 @@ class ReportAdDialog extends StatefulWidget {
 
     final mensaje = switch (resultado) {
       ResultadoReporte.enviado =>
-        'Gracias. Recibimos tu reporte y lo revisaremos.',
-      ResultadoReporte.yaReportado => 'Ya habías reportado este anuncio.',
-      ResultadoReporte.sinSesion => 'Inicia sesión para reportar un anuncio.',
+        context.tr('Gracias. Recibimos tu reporte y lo revisaremos.', 'Thank you. We received your report and will review it.'),
+      ResultadoReporte.yaReportado => context.tr('Ya habías reportado este anuncio.', 'You already reported this listing.'),
+      ResultadoReporte.sinSesion => context.tr('Inicia sesión para reportar un anuncio.', 'Sign in to report a listing.'),
       ResultadoReporte.error =>
-        'No se pudo enviar el reporte. Intenta de nuevo.',
+        context.tr('No se pudo enviar el reporte. Intenta de nuevo.', 'Could not submit the report. Try again.'),
     };
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -79,13 +80,13 @@ class _ReportAdDialogState extends State<ReportAdDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Reportar anuncio'),
+      title: const AppText('Reportar anuncio', 'Report listing'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('¿Por qué quieres reportarlo?'),
+            const AppText('¿Por qué quieres reportarlo?', 'Why are you reporting this listing?'),
             RadioGroup<String>(
               groupValue: _motivo,
               onChanged: (value) {
@@ -96,7 +97,15 @@ class _ReportAdDialogState extends State<ReportAdDialog> {
                   for (final m in MotivoReporte.todos)
                     RadioListTile<String>(
                       value: m.valor,
-                      title: Text(m.etiqueta),
+                      title: Text(context.tr(m.etiqueta, switch (m.valor) {
+                        'fraude' => 'Possible fraud or scam',
+                        'contenido_inapropiado' => 'Inappropriate or offensive content',
+                        'producto_prohibido' => 'Prohibited product or service',
+                        'informacion_falsa' => 'False or misleading information',
+                        'spam' => 'Spam or duplicate listing',
+                        'otro' => 'Other reason',
+                        _ => m.etiqueta,
+                      })),
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       activeColor: Mc.naranja,
@@ -111,8 +120,8 @@ class _ReportAdDialogState extends State<ReportAdDialog> {
               minLines: 2,
               maxLines: 4,
               textCapitalization: TextCapitalization.sentences,
-              decoration: const InputDecoration(
-                hintText: 'Detalles (opcional)',
+              decoration: InputDecoration(
+                hintText: context.tr('Detalles (opcional)', 'Details (optional)'),
                 border: OutlineInputBorder(),
               ),
             ),
@@ -122,7 +131,7 @@ class _ReportAdDialogState extends State<ReportAdDialog> {
       actions: [
         TextButton(
           onPressed: _enviando ? null : () => Navigator.pop(context),
-          child: const Text('Cancelar'),
+          child: const AppText('Cancelar', 'Cancel'),
         ),
         FilledButton(
           onPressed: _motivo == null || _enviando ? null : _enviar,
@@ -136,7 +145,7 @@ class _ReportAdDialogState extends State<ReportAdDialog> {
                     color: Colors.white,
                   ),
                 )
-              : const Text('Enviar reporte'),
+              : const AppText('Enviar reporte', 'Submit report'),
         ),
       ],
     );

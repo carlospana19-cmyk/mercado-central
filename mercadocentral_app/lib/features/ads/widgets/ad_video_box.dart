@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../../../core/l10n/app_language.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
@@ -72,7 +73,7 @@ class _AdVideoBoxState extends State<AdVideoBox> {
     }
     if (!abierto && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo abrir el video.')),
+        const SnackBar(content: AppText('No se pudo abrir el video.', 'Could not open the video.')),
       );
     }
   }
@@ -169,7 +170,7 @@ class _AdVideoBoxState extends State<AdVideoBox> {
     // Sin título propio: la web solo muestra el cuadro 16:9 con el reproductor.
     return Semantics(
       button: true,
-      label: 'Reproducir video de ${widget.titulo}',
+      label: context.tr('Reproducir video de ${widget.titulo}', 'Play video for ${widget.titulo}'),
       child: GestureDetector(
         onTap: () => _reproducir(uri),
         child: ClipRRect(

@@ -9,6 +9,7 @@ import 'package:mercadocentral_app/core/utils/formatos.dart';
 import 'package:mercadocentral_app/features/chat/screens/chat_page.dart';
 import 'package:mercadocentral_app/features/profile/screens/edit_ad_page.dart';
 import 'package:mercadocentral_app/core/l10n/catalog_language.dart';
+import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import '../../../core/services/review_service.dart';
 import '../../../theme/mc_colores.dart';
 import '../widgets/ad_spec_highlights.dart';
@@ -61,26 +62,26 @@ class _SellerMessageDialogState extends State<_SellerMessageDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Escribe al vendedor'),
+      title: const AppText('Escribe al vendedor', 'Message the seller'),
       content: TextField(
         controller: _controller,
         autofocus: true,
         minLines: 2,
         maxLines: 4,
         textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(
-          hintText: 'Hola, me interesa este anuncio…',
+        decoration: InputDecoration(
+          hintText: context.tr('Hola, me interesa este anuncio…', 'Hi, I’m interested in this listing…'),
           border: OutlineInputBorder(),
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
+          child: const AppText('Cancelar', 'Cancel'),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, _controller.text.trim()),
-          child: const Text('Enviar'),
+          child: const AppText('Enviar', 'Send'),
         ),
       ],
     );
@@ -106,7 +107,7 @@ class _SellerReviewDialogState extends State<_SellerReviewDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Calificar al vendedor'),
+        title: const AppText('Calificar al vendedor', 'Rate the seller'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -129,8 +130,8 @@ class _SellerReviewDialogState extends State<_SellerReviewDialog> {
               minLines: 2,
               maxLines: 4,
               maxLength: 500,
-              decoration: const InputDecoration(
-                hintText: 'Cuéntales a otros cómo fue tu experiencia',
+              decoration: InputDecoration(
+                hintText: context.tr('Cuéntales a otros cómo fue tu experiencia', 'Tell others about your experience'),
                 border: OutlineInputBorder(),
               ),
             ),
@@ -139,7 +140,7 @@ class _SellerReviewDialogState extends State<_SellerReviewDialog> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Cancelar'),
+            child: const AppText('Cancelar', 'Cancel'),
           ),
           FilledButton(
             onPressed: _rating == 0
@@ -149,7 +150,7 @@ class _SellerReviewDialogState extends State<_SellerReviewDialog> {
                       'comment': _commentController.text.trim(),
                     }),
             style: FilledButton.styleFrom(backgroundColor: Mc.naranja),
-            child: const Text('Enviar reseña'),
+            child: const AppText('Enviar reseña', 'Submit review'),
           ),
         ],
       );
@@ -222,24 +223,27 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
     }
   }
 
-  String _formatPrice(dynamic rawPrice) => Formatos.precioUsd(rawPrice);
+  String _formatPrice(dynamic rawPrice) {
+    final price = Formatos.precioUsd(rawPrice);
+    return price == 'A consultar' ? context.tr(price, 'Ask for price') : price;
+  }
 
   String _publishedDate() {
     final value = widget.ad['fecha_publicacion'] ?? widget.ad['created_at'];
     final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
-    if (date == null) return 'Fecha no disponible';
+    if (date == null) return context.tr('Fecha no disponible', 'Date unavailable');
     final days = DateTime.now().difference(date).inDays;
     final relativo = days <= 0
-        ? 'Publicado hoy'
+        ? context.tr('Publicado hoy', 'Posted today')
         : days == 1
-            ? 'Publicado hace 1 día'
+            ? context.tr('Publicado hace 1 día', 'Posted 1 day ago')
             : days < 30
-                ? 'Publicado hace $days días'
+                ? context.tr('Publicado hace $days días', 'Posted $days days ago')
                 : days < 60
-                    ? 'Publicado hace 1 mes'
-                    : 'Publicado hace ${days ~/ 30} meses';
+                    ? context.tr('Publicado hace 1 mes', 'Posted 1 month ago')
+                    : context.tr('Publicado hace ${days ~/ 30} meses', 'Posted ${days ~/ 30} months ago');
     // Fecha absoluta con intl (FASE 1): "20 nov 2026".
-    final absoluta = Formatos.fechaCorta(date);
+    final absoluta = Formatos.fechaCorta(date, locale: Localizations.localeOf(context).languageCode);
     return absoluta.isEmpty ? relativo : '$relativo · $absoluta';
   }
 
@@ -268,7 +272,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-              content: Text('No se pudo abrir el selector para compartir')),
+              content: AppText('No se pudo abrir el selector para compartir', 'Could not open sharing options')),
         );
       }
     }
@@ -389,8 +393,8 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
     if (phone.trim().isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'El vendedor no ha proporcionado un número de contacto.',
+          content: AppText(
+            'El vendedor no ha proporcionado un número de contacto.', 'The seller has not provided a contact number.',
           ),
           backgroundColor: Colors.orange,
         ),
@@ -416,7 +420,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('No se pudo abrir WhatsApp. Verifica tu conexión.'),
+            content: AppText('No se pudo abrir WhatsApp. Verifica tu conexión.', 'Could not open WhatsApp. Check your connection.'),
             backgroundColor: Colors.red,
           ),
         );
@@ -432,12 +436,12 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
     if (phone.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('El vendedor no ha proporcionado teléfono.')),
+            content: AppText('El vendedor no ha proporcionado teléfono.', 'The seller has not provided a phone number.')),
       );
       return;
     }
     if (!await launchUrl(Uri(scheme: 'tel', path: phone))) {
-      _showContactError('No se pudo abrir la llamada.');
+      _showContactError(context.tr('No se pudo abrir la llamada.', 'Could not start the call.'));
     }
   }
 
@@ -458,7 +462,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
       'query': query,
     });
     if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-      _showContactError('No se pudo abrir el mapa.');
+      _showContactError(context.tr('No se pudo abrir el mapa.', 'Could not open the map.'));
     }
   }
 
@@ -473,7 +477,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
     final sellerId = widget.ad['user_id']?.toString();
     if (user == null || sellerId == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Inicia sesión para dejar una reseña.')),
+        const SnackBar(content: AppText('Inicia sesión para dejar una reseña.', 'Sign in to leave a review.')),
       );
       return;
     }
@@ -484,7 +488,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
           await _reviewService.hasUserReviewedSeller(sellerId);
       if (!mounted) return;
       if (alreadyReviewed) {
-        _showContactError('Ya calificaste a este vendedor.');
+        _showContactError(context.tr('Ya calificaste a este vendedor.', 'You have already rated this seller.'));
         return;
       }
       final result = await showDialog<Map<String, dynamic>>(
@@ -501,7 +505,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
       if (!mounted) return;
       setState(() => _reviewsVersion++);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Gracias, tu reseña fue publicada.')),
+        const SnackBar(content: AppText('Gracias, tu reseña fue publicada.', 'Thank you. Your review was posted.')),
       );
     } catch (error) {
       _showContactError('No se pudo publicar la reseña: $error');
@@ -512,7 +516,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Inicia sesión para enviar un mensaje.')),
+        const SnackBar(content: AppText('Inicia sesión para enviar un mensaje.', 'Sign in to send a message.')),
       );
       return;
     }
@@ -521,7 +525,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
     final sellerId = widget.ad['user_id']?.toString();
     if (adId == null || adId.isEmpty || sellerId == null || sellerId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No se pudo identificar al vendedor.')),
+        const SnackBar(content: AppText('No se pudo identificar al vendedor.', 'Could not identify the seller.')),
       );
       return;
     }
@@ -586,7 +590,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
         actions: [
           if (_isOwner)
             IconButton(
-              tooltip: 'Editar mi anuncio',
+              tooltip: context.tr('Editar mi anuncio', 'Edit my listing'),
               onPressed: _editAd,
               icon: const Icon(Icons.edit_outlined),
             ),
@@ -602,7 +606,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    ad['titulo']?.toString() ?? 'Sin título',
+                    ad['titulo']?.toString() ?? context.tr('Sin título', 'Untitled'),
                     style: const TextStyle(
                       fontSize: 24,
                       height: 1.2,
@@ -801,7 +805,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
                               color: Colors.grey, size: 18),
                           const SizedBox(width: 5),
                           Text(
-                            'Visitas ${ad['visitas']}',
+                            context.tr('Visitas ${ad['visitas']}', 'Views ${ad['visitas']}'),
                             style: const TextStyle(
                               color: Mc.grisSuave,
                               fontSize: 14,
@@ -817,7 +821,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
                   OutlinedButton.icon(
                     onPressed: _compartirAnuncio,
                     icon: const Icon(Icons.share_outlined, size: 18),
-                    label: const Text('Compartir'),
+                    label: const AppText('Compartir', 'Share'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Mc.naranjaOscuro,
                       side: const BorderSide(color: Mc.naranja),
@@ -833,7 +837,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
                       child: TextButton.icon(
                         onPressed: _reportarAnuncio,
                         icon: const Icon(Icons.flag_outlined, size: 18),
-                        label: const Text('Reportar anuncio'),
+                        label: const AppText('Reportar anuncio', 'Report listing'),
                         style: TextButton.styleFrom(
                           foregroundColor: Mc.grisSuave,
                         ),
@@ -846,13 +850,13 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
                     color: Color(0xFFEEEEEE),
                   ),
 
-                  const Text(
-                    'Descripción',
+                  const AppText(
+                    'Descripción', 'Description',
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    ad['descripcion'] ?? 'Sin descripción proporcionada.',
+                    ad['descripcion'] ?? context.tr('Sin descripción proporcionada.', 'No description provided.'),
                     style: const TextStyle(
                       fontSize: 15,
                       height: 1.5,
@@ -874,8 +878,8 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
                             thickness: 1,
                             color: Color(0xFFEEEEEE),
                           ),
-                          const Text(
-                            'Características y detalles',
+                          const AppText(
+                            'Características y detalles', 'Features and details',
                             style: TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.bold,
@@ -930,8 +934,8 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Text(
-                                    'Vendedor',
+                                  const AppText(
+                                    'Vendedor', 'Seller',
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: Mc.grisSuave,
@@ -940,7 +944,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
                                   Text(
                                     (_sellerProfile['nombre_negocio'] ??
                                             _sellerProfile['nombre_completo'] ??
-                                            'Usuario verificado')
+                                            context.tr('Usuario verificado', 'Verified user'))
                                         .toString(),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -983,7 +987,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
                                   onPressed: _callSeller,
                                   icon: const Icon(Icons.phone_outlined,
                                       size: 18),
-                                  label: const Text('Llamar'),
+                                  label: const AppText('Llamar', 'Call'),
                                 ),
                             ],
                           ),
@@ -995,8 +999,8 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
                               color: const Color(0xFFF6F8FA),
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: const Text(
-                              'Consejo: reúnete en un lugar público y paga solo al recibir el producto.',
+                            child: const AppText(
+                              'Consejo: reúnete en un lugar público y paga solo al recibir el producto.', 'Tip: Meet in a public place and only pay when you receive the item.',
                               style: TextStyle(
                                 color: Mc.grisSuave,
                                 fontSize: 12,
@@ -1015,7 +1019,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
                       child: OutlinedButton.icon(
                         onPressed: _startChat,
                         icon: const Icon(Icons.chat_bubble_outline),
-                        label: const Text('Enviar mensaje directo'),
+                        label: const AppText('Enviar mensaje directo', 'Send a direct message'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Mc.naranjaOscuro,
                           side: const BorderSide(color: Mc.naranja),
@@ -1038,8 +1042,8 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Ubicación del anuncio',
+                          const AppText(
+                            'Ubicación del anuncio', 'Listing location',
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.bold,
@@ -1051,7 +1055,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
                           OutlinedButton.icon(
                             onPressed: _openMap,
                             icon: const Icon(Icons.directions_outlined),
-                            label: const Text('Ver ruta / Cómo llegar'),
+                            label: const AppText('Ver ruta / Cómo llegar', 'Get directions'),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: Mc.naranjaOscuro,
                               side: const BorderSide(color: Mc.naranja),
@@ -1120,8 +1124,8 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
                     ),
                   ),
                   icon: const Icon(Icons.chat),
-                  label: const Text(
-                    'Chat por WhatsApp',
+                  label: const AppText(
+                    'Chat por WhatsApp', 'Chat on WhatsApp',
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                   ),
                   onPressed: () => _openWhatsApp(context),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/l10n/app_language.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../home/widgets/ads_grid.dart';
@@ -65,7 +66,7 @@ class _SellerMoreAdsState extends State<SellerMoreAds> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          nombre.isEmpty ? 'Más anuncios del vendedor' : 'Más anuncios de $nombre',
+          nombre.isEmpty ? context.tr('Más anuncios del vendedor', 'More listings from this seller') : context.tr('Más anuncios de $nombre', 'More listings from $nombre'),
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 10),
