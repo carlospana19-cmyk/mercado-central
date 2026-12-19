@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../../../core/l10n/app_language.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -217,7 +218,7 @@ class AdCard extends StatelessWidget {
 
   /// Cuerpo de la tarjeta compacta (mc-card-cuerpo): precio + like, título
   /// de 1 línea, estados y ubicación al pie para alinear tarjetas vecinas.
-  Widget _cuerpoCompacto({
+  Widget _cuerpoCompacto(BuildContext context, {
     required String adId,
     required bool esDestacado,
     required bool esNuevo,
@@ -272,14 +273,14 @@ class AdCard extends StatelessWidget {
               children: [
                 if (esDestacado)
                   _estadoPildora(
-                    'Destacado',
+                    context.tr('Destacado', 'Featured'),
                     fondo: _destacadoFondo,
                     color: _destacadoTexto,
                     borde: _destacadoBorde,
                   ),
                 if (esNuevo)
                   _estadoPildora(
-                    'Nuevo',
+                    context.tr('Nuevo', 'New'),
                     fondo: _bg,
                     color: _ink500,
                     borde: _line,
@@ -600,7 +601,7 @@ class AdCard extends StatelessWidget {
             if (compact)
               Expanded(
                 child: _cuerpoCompacto(
-                  adId: adId,
+                  context,                  adId: adId,
                   esDestacado: esDestacado,
                   esNuevo: esNuevo,
                 ),
@@ -686,14 +687,14 @@ class AdCard extends StatelessWidget {
                       children: [
                         if (esDestacado)
                           _estadoPildora(
-                            'Destacado',
+                            context.tr('Destacado', 'Featured'),
                             fondo: _destacadoFondo,
                             color: _destacadoTexto,
                             borde: _destacadoBorde,
                           ),
                         if (esNuevo)
                           _estadoPildora(
-                            'Nuevo',
+                            context.tr('Nuevo', 'New'),
                             fondo: _bg,
                             color: _ink500,
                             borde: _line,

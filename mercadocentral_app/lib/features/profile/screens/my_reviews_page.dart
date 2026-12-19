@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../../core/l10n/app_language.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../core/utils/formatos.dart';
 import '../../../theme/mc_colores.dart';
 
 class MyReviewsPage extends StatefulWidget {
@@ -80,7 +82,7 @@ class _MyReviewsPageState extends State<MyReviewsPage> {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FA),
       appBar: AppBar(
-        title: const Text('Mis reseñas'),
+        title: const AppText('Mis reseñas', 'My Reviews'),
         backgroundColor: Colors.white,
         foregroundColor: Mc.texto,
         surfaceTintColor: Colors.transparent,
@@ -91,8 +93,8 @@ class _MyReviewsPageState extends State<MyReviewsPage> {
             padding: const EdgeInsets.all(16),
             child: SegmentedButton<bool>(
               segments: const [
-                ButtonSegment(value: true, label: Text('Recibidas')),
-                ButtonSegment(value: false, label: Text('Enviadas')),
+                ButtonSegment(value: true, label: AppText('Recibidas', 'Received')),
+                ButtonSegment(value: false, label: AppText('Enviadas', 'Sent')),
               ],
               selected: {_received},
               onSelectionChanged: (selection) => _selectTab(selection.first),
@@ -116,7 +118,7 @@ class _MyReviewsPageState extends State<MyReviewsPage> {
                   }
                   if (snapshot.hasError) {
                     return _emptyContent(
-                      'No se pudieron cargar las reseñas.',
+                      context.tr('No se pudieron cargar las reseñas.', 'Could not load reviews.'),
                       icon: Icons.error_outline,
                     );
                   }
@@ -125,8 +127,8 @@ class _MyReviewsPageState extends State<MyReviewsPage> {
                   if (reviews.isEmpty) {
                     return _emptyContent(
                       _received
-                          ? 'Aún no has recibido reseñas.'
-                          : 'Aún no has enviado reseñas.',
+                          ? context.tr('Aún no has recibido reseñas.', 'You haven’t received any reviews yet.')
+                          : context.tr('Aún no has enviado reseñas.', 'You haven’t sent any reviews yet.'),
                       icon:
                           _received ? Icons.star_outline : Icons.send_outlined,
                     );
@@ -172,8 +174,8 @@ class _MyReviewsPageState extends State<MyReviewsPage> {
     final person =
         _nestedMap(_received ? review['reviewer'] : review['seller']);
     final personName = _received
-        ? (person['nombre_negocio'] ?? 'Usuario').toString()
-        : (person['nombre_negocio'] ?? 'Vendedor').toString();
+        ? (person['nombre_negocio'] ?? context.tr('Usuario', 'User')).toString()
+        : (person['nombre_negocio'] ?? context.tr('Vendedor', 'Seller')).toString();
     final photo = _received ? person['url_foto_perfil']?.toString() : null;
     final rating = (review['rating'] as num?)?.toInt() ?? 0;
     final comment = review['comment']?.toString().trim() ?? '';
@@ -205,14 +207,14 @@ class _MyReviewsPageState extends State<MyReviewsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _received ? personName : 'Tu reseña',
+                      _received ? personName : context.tr('Tu reseña', 'Your review'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     if (!_received)
                       Text(
-                        'Para: $personName',
+                        context.tr('Para: $personName', 'To: $personName'),
                         style: const TextStyle(
                           fontSize: 12,
                           color: Mc.grisSuave,
@@ -220,7 +222,7 @@ class _MyReviewsPageState extends State<MyReviewsPage> {
                       ),
                     if (date != null)
                       Text(
-                        '${date.toLocal().day}/${date.toLocal().month}/${date.toLocal().year}',
+                        Formatos.fechaCorta(date.toLocal(), locale: Localizations.localeOf(context).languageCode),
                         style: const TextStyle(
                           fontSize: 11,
                           color: Mc.grisSuave,

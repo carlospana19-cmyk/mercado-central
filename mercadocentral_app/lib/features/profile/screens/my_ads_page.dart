@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../../../core/l10n/app_language.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/utils/formatos.dart';
 import '../../../theme/mc_colores.dart';
@@ -53,18 +54,18 @@ class _MyAdsPageState extends State<MyAdsPage> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('¿Eliminar anuncio?'),
-        content: const Text('Esta acción no se puede deshacer.'),
+        title: const AppText('¿Eliminar anuncio?', 'Delete listing?'),
+        content: const AppText('Esta acción no se puede deshacer.', 'This action cannot be undone.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('CANCELAR'),
+            child: const AppText('CANCELAR', 'CANCEL'),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text(
-              'ELIMINAR',
+            child: const AppText(
+              'ELIMINAR', 'DELETE',
               style: TextStyle(color: Colors.white),
             ),
           ),
@@ -80,7 +81,7 @@ class _MyAdsPageState extends State<MyAdsPage> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Anuncio eliminado con éxito 🗑️')),
+          const SnackBar(content: AppText('Anuncio eliminado con éxito 🗑️', 'Listing deleted 🗑️')),
         );
         _refreshList(); // Recargamos visualmente
       }
@@ -88,7 +89,7 @@ class _MyAdsPageState extends State<MyAdsPage> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al eliminar: $e'),
+            content: Text(context.tr('Error al eliminar: $e', 'Could not delete the listing: $e')),
             backgroundColor: Colors.red,
           ),
         );
@@ -112,8 +113,8 @@ class _MyAdsPageState extends State<MyAdsPage> {
           SnackBar(
             content: Text(
               newSoldStatus
-                  ? 'Marcado como vendido 🔴'
-                  : 'Anuncio reactivado 🟢',
+                  ? context.tr('Marcado como vendido 🔴', 'Marked as sold 🔴')
+                  : context.tr('Anuncio reactivado 🟢', 'Listing reactivated 🟢'),
             ),
             backgroundColor: newSoldStatus ? Colors.orange : Colors.green,
           ),
@@ -134,8 +135,8 @@ class _MyAdsPageState extends State<MyAdsPage> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text(
-          'Mis Anuncios',
+        title: const AppText(
+          'Mis Anuncios', 'My Listings',
           style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
         ),
         backgroundColor: Colors.white,
@@ -170,8 +171,8 @@ class _MyAdsPageState extends State<MyAdsPage> {
                     color: Colors.grey[300],
                   ),
                   const SizedBox(height: 15),
-                  const Text(
-                    'Aún no tienes anuncios publicados',
+                  const AppText(
+                    'Aún no tienes anuncios publicados', 'You haven’t published any listings yet',
                     style: TextStyle(color: Colors.grey),
                   ),
                 ],
@@ -186,14 +187,14 @@ class _MyAdsPageState extends State<MyAdsPage> {
                 child: Row(
                   children: [
                     for (final option in const {
-                      'todos': 'Todos',
-                      'activos': 'Activos',
-                      'vendidos': 'Vendidos',
+                      'todos': ('Todos', 'All'),
+                      'activos': ('Activos', 'Active'),
+                      'vendidos': ('Vendidos', 'Sold'),
                     }.entries)
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
-                          label: Text(option.value),
+                          label: Text(context.tr(option.value.$1, option.value.$2)),
                           selected: _filter == option.key,
                           selectedColor: const Color(0xFFFF8A3D),
                           labelStyle: TextStyle(
@@ -212,8 +213,8 @@ class _MyAdsPageState extends State<MyAdsPage> {
               Expanded(
                 child: ads.isEmpty
                     ? const Center(
-                        child: Text(
-                          'No hay anuncios en esta categoría.',
+                        child: AppText(
+                          'No hay anuncios en esta categoría.', 'No listings match this filter.',
                           style: TextStyle(color: Colors.grey),
                         ),
                       )
@@ -236,6 +237,21 @@ class _MyAdsPageState extends State<MyAdsPage> {
                                 ad['imagenes'][0]['url_imagen'].toString();
                           }
 
+                          final locale = Localizations.localeOf(context).languageCode;
+                          final published = Formatos.fechaCortaDeIso(
+                            ad['fecha_publicacion'] ?? ad['created_at'],
+                            locale: locale,
+                          );
+                          final expires = Formatos.fechaCortaDeIso(
+                            ad['fecha_eliminacion'],
+                            locale: locale,
+                          );
+                          final dates = [
+                            if (published.isNotEmpty)
+                              context.tr('Publicado: $published', 'Published: $published'),
+                            if (expires.isNotEmpty)
+                              context.tr('Vence: $expires', 'Expires: $expires'),
+                          ];
                           // Vencimiento: igual que la web, la fecha de
                           // eliminación define cuándo muere el anuncio.
                           // Badge "Vence en N días" con ≤ 7 días restantes.
@@ -304,31 +320,10 @@ class _MyAdsPageState extends State<MyAdsPage> {
                                         fontSize: 16,
                                       ),
                                     ),
-                                    // Fechas con intl (FASE 1): publicación y,
-                                    // si aplica, vencimiento ("20 nov 2026").
-                                    if (Formatos.fechaCortaDeIso(
-                                                ad['fecha_publicacion'] ??
-                                                    ad['created_at'])
-                                            .isNotEmpty ||
-                                        Formatos.fechaCortaDeIso(
-                                                ad['fecha_eliminacion'])
-                                            .isNotEmpty) ...[
+                                    if (dates.isNotEmpty) ...[
                                       const SizedBox(height: 4),
                                       Text(
-                                        () {
-                                          final partes = <String>[
-                                            if (Formatos.fechaCortaDeIso(
-                                                        ad['fecha_publicacion'] ??
-                                                            ad['created_at'])
-                                                    .isNotEmpty)
-                                              'Publicado: ${Formatos.fechaCortaDeIso(ad['fecha_publicacion'] ?? ad['created_at'])}',
-                                            if (Formatos.fechaCortaDeIso(
-                                                    ad['fecha_eliminacion'])
-                                                .isNotEmpty)
-                                              'Vence: ${Formatos.fechaCortaDeIso(ad['fecha_eliminacion'])}',
-                                          ];
-                                          return partes.join(' · ');
-                                        }(),
+                                        dates.join(' · '),
                                         style: const TextStyle(
                                           color: Colors.black54,
                                           fontSize: 12,
@@ -356,12 +351,12 @@ class _MyAdsPageState extends State<MyAdsPage> {
                                       ),
                                       child: Text(
                                         isSold
-                                            ? 'VENDIDO'
+                                            ? context.tr('VENDIDO', 'SOLD')
                                             : isExpired
-                                                ? 'VENCIDO'
+                                                ? context.tr('VENCIDO', 'EXPIRED')
                                                 : expiringSoon
-                                                    ? 'Vence en $diasRestantes días'
-                                                    : 'ACTIVO',
+                                                    ? context.tr('Vence en $diasRestantes días', 'Expires in $diasRestantes days')
+                                                    : context.tr('ACTIVO', 'ACTIVE'),
                                         style: TextStyle(
                                           color: isSold
                                               ? Colors.grey
@@ -411,7 +406,7 @@ class _MyAdsPageState extends State<MyAdsPage> {
                                           Icon(Icons.edit,
                                               size: 20, color: Colors.grey),
                                           SizedBox(width: 10),
-                                          Text('Editar'),
+                                          AppText('Editar', 'Edit'),
                                         ],
                                       ),
                                     ),
@@ -428,8 +423,8 @@ class _MyAdsPageState extends State<MyAdsPage> {
                                           ),
                                           const SizedBox(width: 10),
                                           Text(isSold
-                                              ? 'Reactivar'
-                                              : 'Marcar Vendido'),
+                                              ? context.tr('Reactivar', 'Reactivate')
+                                              : context.tr('Marcar Vendido', 'Mark as sold')),
                                         ],
                                       ),
                                     ),
@@ -440,8 +435,8 @@ class _MyAdsPageState extends State<MyAdsPage> {
                                           Icon(Icons.delete,
                                               size: 20, color: Colors.red),
                                           SizedBox(width: 10),
-                                          Text(
-                                            'Eliminar',
+                                          AppText(
+                                            'Eliminar', 'Delete',
                                             style: TextStyle(color: Colors.red),
                                           ),
                                         ],

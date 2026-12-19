@@ -28,16 +28,18 @@ class Formatos {
     return _usd.format(number);
   }
 
+  static final DateFormat _shortEnglishDate = DateFormat.yMMMd('en');
+
   /// "20 nov 2026". Cadena vacía si la fecha es nula.
-  static String fechaCorta(DateTime? fecha) {
+  static String fechaCorta(DateTime? fecha, {String locale = 'es'}) {
     if (fecha == null) return '';
-    return _fechaCorta.format(fecha);
+    return (locale == 'en' ? _shortEnglishDate : _fechaCorta).format(fecha);
   }
 
   /// "20 nov 2026" a partir de un ISO string dinámico (columna de Supabase).
   /// Cadena vacía si no se puede parsear.
-  static String fechaCortaDeIso(dynamic iso) {
+  static String fechaCortaDeIso(dynamic iso, {String locale = 'es'}) {
     if (iso == null) return '';
-    return fechaCorta(DateTime.tryParse(iso.toString())?.toLocal());
+    return fechaCorta(DateTime.tryParse(iso.toString())?.toLocal(), locale: locale);
   }
 }
