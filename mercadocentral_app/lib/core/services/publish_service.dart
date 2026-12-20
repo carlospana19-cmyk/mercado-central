@@ -1,3 +1,4 @@
+import 'ad_media_upload.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/foundation.dart' show kIsWeb, debugPrint;
@@ -18,7 +19,10 @@ class PublishService {
     required List<XFile> images,
     required String selectedPlan,
     Map<String, dynamic>? token,
+    AdMediaDraft? media,
   }) async {
+    AdMediaUpload? mediaUpload;
+    var submitted = false;
     try {
       // 0. Sesión vigente: renueva el token si está por vencer; si la sesión
       //    está muerta (típico tras restaurar datos de otra instalación) la
@@ -94,6 +98,11 @@ class PublishService {
             : text;
       });
 
+      if (media != null) {
+        mediaUpload = AdMediaUpload(_supabase, userId);
+        await mediaUpload.apply(media, attrs);
+      }
+
       final isPaid = ['basico', 'premium', 'destacado'].contains(selectedPlan);
       final now = DateTime.now().toUtc();
       final tokenDays = int.tryParse(token?['duracion_dias']?.toString() ?? '');
@@ -167,6 +176,7 @@ class PublishService {
 
       // 6. Inserción en la base de datos
       try {
+        submitted = true;
         await _supabase.from('anuncios').insert(insertData);
       } catch (_) {
         if (courtesyId != null) {
@@ -194,6 +204,7 @@ class PublishService {
 
       return null; // ¡Misión Cumplida!
     } catch (e) {
+      if (!submitted || e is PostgrestException) await mediaUpload?.rollback();
       debugPrint('🚨 Error crítico en PublishService: $e');
       return _describe(e);
     }

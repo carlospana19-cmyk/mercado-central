@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
@@ -17,6 +16,26 @@ Uri? _mediaUrl(Object? value) {
   return uri;
 }
 
+Future<void> _openViewer(BuildContext context, String title, Widget viewer) =>
+    Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (context) => Scaffold(
+        appBar: AppBar(title: Text(title)),
+        body: SafeArea(child: viewer),
+      ),
+    ));
+
+void previewAdSpin(BuildContext context, List<ImageProvider> frames) {
+  _openViewer(context, '360°', _SpinViewer(frames: frames));
+}
+
+void previewAdModel(BuildContext context, {Uri? url, Uint8List? bytes}) {
+  _openViewer(context, '3D', _ModelViewer(
+    url: url,
+    bytes: bytes,
+    label: context.tr('Modelo 3D interactivo', 'Interactive 3D model'),
+  ));
+}
+
 class AdImmersiveMedia extends StatelessWidget {
   const AdImmersiveMedia({super.key, required this.attributes});
 
@@ -32,20 +51,11 @@ class AdImmersiveMedia extends StatelessWidget {
     final hasSpin = frames.length >= 2;
     final hasModel = model != null && model.path.toLowerCase().endsWith('.glb');
 
-    if (!hasSpin && !hasModel && !kDebugMode) return const SizedBox.shrink();
+    if (!hasSpin && !hasModel) return const SizedBox.shrink();
 
     final target = Theme.of(context).platform;
     if (kIsWeb || (target != TargetPlatform.android && target != TargetPlatform.iOS)) {
       return const SizedBox.shrink();
-    }
-
-    void open(String title, Widget viewer) {
-      Navigator.of(context).push<void>(MaterialPageRoute(
-        builder: (context) => Scaffold(
-          appBar: AppBar(title: Text(title)),
-          body: SafeArea(child: viewer),
-        ),
-      ));
     }
 
     return Padding(
@@ -54,28 +64,19 @@ class AdImmersiveMedia extends StatelessWidget {
         spacing: 8,
         runSpacing: 8,
         children: [
-          if (hasSpin || kDebugMode)
+          if (hasSpin)
             OutlinedButton.icon(
-              onPressed: () => open(
-                hasSpin ? '360°' : context.tr('Demo 360°', '360° demo'),
-                _SpinViewer(frames: hasSpin ? frames : const []),
-              ),
+              onPressed: () => previewAdSpin(context, [
+                for (final frame in frames) CachedNetworkImageProvider(frame.toString()),
+              ]),
               icon: const Icon(Icons.threesixty),
-              label: Text(hasSpin ? '360°' : context.tr('Demo 360°', '360° demo')),
+              label: const Text('360°'),
             ),
-          if (hasModel || kDebugMode)
+          if (hasModel)
             OutlinedButton.icon(
-              onPressed: () => open(
-                hasModel ? '3D' : context.tr('Demo 3D', '3D demo'),
-                _ModelViewer(
-                  url: hasModel
-                      ? model
-                      : Uri.parse('https://modelviewer.dev/shared-assets/models/Astronaut.glb'),
-                  label: context.tr('Modelo 3D interactivo', 'Interactive 3D model'),
-                ),
-              ),
+              onPressed: () => previewAdModel(context, url: model),
               icon: const Icon(Icons.view_in_ar_outlined),
-              label: Text(hasModel ? '3D' : context.tr('Demo 3D', '3D demo')),
+              label: const Text('3D'),
             ),
         ],
       ),
@@ -86,7 +87,7 @@ class AdImmersiveMedia extends StatelessWidget {
 class _SpinViewer extends StatefulWidget {
   const _SpinViewer({required this.frames});
 
-  final List<Uri> frames;
+  final List<ImageProvider> frames;
 
   @override
   State<_SpinViewer> createState() => _SpinViewerState();
@@ -97,13 +98,12 @@ class _SpinViewerState extends State<_SpinViewer> {
   double _drag = 0;
   int _frame = 0;
 
-  int get _count => widget.frames.isEmpty ? 36 : widget.frames.length;
+  int get _count => widget.frames.length;
 
   void _move(int steps) => setState(() => _frame = (_frame + steps) % _count);
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     return Column(
       children: [
         Expanded(
@@ -118,20 +118,15 @@ class _SpinViewerState extends State<_SpinViewer> {
               _move(steps);
             },
             child: Center(
-              child: widget.frames.isEmpty
-                  ? CustomPaint(
-                      size: const Size.square(220),
-                      painter: _DemoBox(_frame * 2 * math.pi / _count, colors.primary),
-                    )
-                  : Image(
-                      image: CachedNetworkImageProvider(widget.frames[_frame].toString()),
-                      gaplessPlayback: true,
-                      fit: BoxFit.contain,
-                      excludeFromSemantics: true,
-                      errorBuilder: (_, error, stackTrace) => Text(
-                        context.tr('No se pudo cargar esta imagen', 'Could not load this image'),
-                      ),
-                    ),
+              child: Image(
+                image: widget.frames[_frame],
+                gaplessPlayback: true,
+                fit: BoxFit.contain,
+                excludeFromSemantics: true,
+                errorBuilder: (_, error, stackTrace) => Text(
+                  context.tr('No se pudo cargar esta imagen', 'Could not load this image'),
+                ),
+              ),
             ),
           ),
         ),
@@ -157,46 +152,11 @@ class _SpinViewerState extends State<_SpinViewer> {
   }
 }
 
-class _DemoBox extends CustomPainter {
-  const _DemoBox(this.angle, this.color);
-
-  final double angle;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const corners = [Offset(-1, -1), Offset(1, -1), Offset(1, 1), Offset(-1, 1)];
-    final cos = math.cos(angle);
-    final sin = math.sin(angle);
-    final rotated = corners.map((p) => Offset(p.dx * cos - p.dy * sin, p.dx * sin + p.dy * cos)).toList();
-    final scale = size.shortestSide / 3.6;
-    Offset point(int i, double height) {
-      final p = rotated[i];
-      return size.center(Offset.zero) + Offset(p.dx * scale, (p.dy * .34 + height) * scale);
-    }
-
-    void face(List<Offset> points, Color fill) {
-      canvas.drawPath(Path()..addPolygon(points, true), Paint()..color = fill);
-    }
-
-    for (var i = 0; i < corners.length; i++) {
-      final next = (i + 1) % corners.length;
-      if (rotated[i].dx < rotated[next].dx) continue;
-      face([point(i, -.78), point(next, -.78), point(next, .78), point(i, .78)],
-          Color.lerp(color, Colors.black, i * .14)!);
-    }
-    face(List.generate(corners.length, (i) => point(i, -.78)),
-        Color.lerp(color, Colors.white, .35)!);
-  }
-
-  @override
-  bool shouldRepaint(_DemoBox oldDelegate) => angle != oldDelegate.angle || color != oldDelegate.color;
-}
-
 class _ModelViewer extends StatefulWidget {
-  const _ModelViewer({required this.url, required this.label});
+  const _ModelViewer({this.url, this.bytes, required this.label});
 
-  final Uri url;
+  final Uri? url;
+  final Uint8List? bytes;
   final String label;
 
   @override
@@ -221,7 +181,7 @@ class _ModelViewerState extends State<_ModelViewer> {
   Future<void> _load() async {
     const script = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js';
     const escape = HtmlEscape(HtmlEscapeMode.attribute);
-    final url = escape.convert(widget.url.toString());
+    final url = escape.convert(widget.url?.toString() ?? '');
     final label = escape.convert(widget.label);
 
     try {
@@ -231,6 +191,23 @@ class _ModelViewerState extends State<_ModelViewer> {
                 request.url.startsWith('data:text/html;')
             ? NavigationDecision.navigate
             : NavigationDecision.prevent,
+        onPageFinished: (_) async {
+          final bytes = widget.bytes;
+          if (bytes == null) return;
+          try {
+            final encoded = base64Encode(bytes);
+            const chunkSize = 65536;
+            for (var start = 0; start < encoded.length && mounted; start += chunkSize) {
+              final end = start + chunkSize < encoded.length ? start + chunkSize : encoded.length;
+              await _controller.runJavaScript(
+                'window.modelChunks.push(${jsonEncode(encoded.substring(start, end))})',
+              );
+            }
+            if (mounted) await _controller.runJavaScript('window.showLocalModel()');
+          } catch (_) {
+            _fail();
+          }
+        },
         onWebResourceError: (error) {
           if (error.isForMainFrame == true) _fail();
         },
@@ -240,9 +217,18 @@ class _ModelViewerState extends State<_ModelViewer> {
 <!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>html,body,model-viewer{width:100%;height:100%;margin:0}</style>
-<model-viewer src="$url" alt="$label" camera-controls touch-action="none"></model-viewer>
-<script type="module">
+<model-viewer ${url.isEmpty ? '' : 'src="$url"'} alt="$label" camera-controls touch-action="none"></model-viewer>
+<script>
 const model = document.querySelector('model-viewer');
+window.modelChunks = [];
+window.showLocalModel = () => {
+  const binary = atob(window.modelChunks.join(''));
+  window.modelChunks = [];
+  const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+  const source = URL.createObjectURL(new Blob([bytes], {type:'model/gltf-binary'}));
+  model.addEventListener('load', () => URL.revokeObjectURL(source), {once:true});
+  model.src = source;
+};
 const timer = setTimeout(() => ModelStatus.postMessage('timeout'), 30000);
 model.addEventListener('load', () => clearTimeout(timer), {once:true});
 model.addEventListener('error', () => {

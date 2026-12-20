@@ -1,3 +1,5 @@
+import '../../../core/services/ad_media_upload.dart';
+import '../../ads/widgets/ad_media_editor.dart';
 import 'dart:convert';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -35,6 +37,7 @@ class _EditAdPageState extends State<EditAdPage> {
   // Fotos ya guardadas (portada primero) y fotos nuevas por subir.
   final List<String> _currentImages = [];
   final List<XFile> _newImages = [];
+  late final AdMediaDraft _media;
   Map<String, dynamic> _extraAttrs = {};
 
   String? _category;
@@ -71,7 +74,9 @@ class _EditAdPageState extends State<EditAdPage> {
     _address = ad['direccion_exacta']?.toString();
 
     _loadImages();
-    _loadAttributes(_parseAttributes(ad['atributos_clave']));
+    final attributes = _parseAttributes(ad['atributos_clave']);
+    _media = AdMediaDraft(attributes);
+    _loadAttributes(attributes);
   }
 
   String _initialPrice(dynamic value) {
@@ -216,6 +221,7 @@ class _EditAdPageState extends State<EditAdPage> {
   }
 
   Future<void> _saveChanges() async {
+    if (_saving || _media.picking) return;
     if (!_formKey.currentState!.validate()) return;
     final user = _supabase.auth.currentUser;
     if (user == null) {
@@ -232,6 +238,8 @@ class _EditAdPageState extends State<EditAdPage> {
     }
 
     setState(() => _saving = true);
+    final mediaUpload = AdMediaUpload(_supabase, user.id);
+    var submitted = false;
     try {
       final uploaded = <String>[];
       for (var i = 0; i < _newImages.length; i++) {
@@ -240,6 +248,8 @@ class _EditAdPageState extends State<EditAdPage> {
       final images = [..._currentImages, ...uploaded];
 
       final attrs = {..._extraAttrs, ..._collectAttributes()};
+      await mediaUpload.apply(_media, attrs);
+      submitted = true;
       await _supabase.from('anuncios').update({
         'titulo': _titleController.text.trim(),
         'descripcion': _descController.text.trim(),
@@ -251,7 +261,7 @@ class _EditAdPageState extends State<EditAdPage> {
         'latitud': _lat,
         'longitud': _lng,
         'direccion_exacta': _address ?? '',
-        if (attrs.isNotEmpty) 'atributos_clave': jsonEncode(attrs),
+        'atributos_clave': jsonEncode(attrs),
         'url_portada': images.first,
         'url_galeria': images.length > 1 ? images.sublist(1) : <String>[],
       }).eq('id', widget.ad['id']);
@@ -265,6 +275,7 @@ class _EditAdPageState extends State<EditAdPage> {
       );
       Navigator.pop(context, true);
     } catch (error) {
+      if (!submitted || error is PostgrestException) await mediaUpload.rollback();
       _showMessage('Error guardando cambios: $error', isError: true);
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -688,6 +699,7 @@ class _EditAdPageState extends State<EditAdPage> {
                   _section(
                       Icons.photo_library_outlined, 'Imágenes del anuncio'),
                   _photoSection(),
+                  AdMediaEditor(draft: _media),
                   const SizedBox(height: 28),
                   SizedBox(
                     height: 52,

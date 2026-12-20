@@ -145,8 +145,9 @@ function displayAllAttributesComprehensive(ad) {
 
     // Excluir keys de control interno y valores vacíos (si no aplica, no se muestra la fila)
     const excludePatterns = ['step', 'categoria', 'subcategoria', 'provincia', 'distrito', 'attr-'];
+    const immersiveKeys = new Set(['fotos_360', 'modelo_3d']);
     const validEntries = Object.entries(atributos || {}).filter(([key, val]) => {
-        const isValidKey = !excludePatterns.some(pattern => key.includes(pattern) || key.startsWith(pattern));
+        const isValidKey = !immersiveKeys.has(key.toLowerCase()) && !excludePatterns.some(pattern => key.includes(pattern) || key.startsWith(pattern));
         const isValidValue = val !== undefined && val !== null && String(val).trim() !== '' && String(val) !== 'N/A' && String(val) !== '{}';
         return isValidKey && isValidValue;
     });

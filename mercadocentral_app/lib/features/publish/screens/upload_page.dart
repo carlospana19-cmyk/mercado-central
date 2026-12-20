@@ -1,3 +1,5 @@
+import '../../../core/services/ad_media_upload.dart';
+import '../../ads/widgets/ad_media_editor.dart';
 import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -29,6 +31,7 @@ class _UploadPageState extends State<UploadPage> {
   // Máximo de fotos SIEMPRE desde PlanLimits (espejo de la web). Nada hardcodeado.
   int get _maxPhotos => PlanLimits.maxFotosFor(_selectedPlan);
 
+  final _media = AdMediaDraft();
   final List<XFile> _selectedImages = [];
   final PublishService _publishService =
       PublishService(); // Instancia del servicio
@@ -41,6 +44,7 @@ class _UploadPageState extends State<UploadPage> {
 
   // FUNCIÓN CONECTADA A SUPABASE
   Future<void> _submitAd() async {
+    if (_isPublishing || _media.picking) return;
     // Mismas validaciones obligatorias de la web
     final isPaidPlan = ['basico', 'premium', 'destacado'].contains(_selectedPlan);
     if (isPaidPlan && _tokenData?['id'] == null) {
@@ -76,8 +80,10 @@ class _UploadPageState extends State<UploadPage> {
       images: _selectedImages,
       selectedPlan: _selectedPlan,
       token: _tokenData,
+      media: _media,
     );
 
+    if (!mounted) return;
     if (error == null) {
       setState(() => _isPublishing = false); // Apaga la bolita
 
@@ -249,11 +255,14 @@ class _UploadPageState extends State<UploadPage> {
                   ),
                   Step(
                     title: const AppText('Fotos', "Photos", style: TextStyle(fontSize: 12)),
-                    content: PhotoUploadStep(
+                    content: Column(children: [
+                      PhotoUploadStep(
                       images: _selectedImages,
                       maxImages: _maxPhotos,
                       onImagesChanged: () => setState(() {}),
-                    ),
+                      ),
+                      AdMediaEditor(draft: _media),
+                    ]),
                     isActive: _currentStep >= 2,
                   ),
                 ],
