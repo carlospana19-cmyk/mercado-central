@@ -1,7 +1,7 @@
 name: APK de revisión visual
 on:
   push:
-    branches: [ui/flutter-tarjetas-buscador]
+    branches: [ui/flutter-tarjetas-buscador, android/b16-filtros-en]
 permissions:
   contents: read
 jobs:
@@ -27,10 +27,16 @@ jobs:
         working-directory: mercadocentral_app
         run: flutter build apk --debug --target-platform android-arm64
       - name: Preparar el archivo
-        run: cp mercadocentral_app/build/app/outputs/flutter-apk/app-debug.apk MercadosCentral-revision-visual.apk
+        run: |
+          nombre=MercadosCentral-revision-visual
+          if [ "$GITHUB_REF_NAME" = android/b16-filtros-en ]; then
+            grep -Fx 'version: 1.0.0+16' mercadocentral_app/pubspec.yaml
+            nombre="$nombre-v16"
+          fi
+          cp mercadocentral_app/build/app/outputs/flutter-apk/app-debug.apk "$nombre.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: MercadosCentral-revision-visual
-          path: MercadosCentral-revision-visual.apk
+          path: MercadosCentral-revision-visual*.apk
           if-no-files-found: error
           retention-days: 7
