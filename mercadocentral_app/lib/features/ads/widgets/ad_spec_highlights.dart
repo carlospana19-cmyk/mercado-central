@@ -58,6 +58,7 @@ class _AdSpecHighlightsState extends State<AdSpecHighlights> {
   Widget build(BuildContext context) {
     final validEntries = widget.attributes.entries.where((entry) {
       final key = entry.key.toLowerCase();
+      if (key == 'fotos_360' || key == 'modelo_3d') return false;
       const excludePatterns = [
         'step',
         'categoria',

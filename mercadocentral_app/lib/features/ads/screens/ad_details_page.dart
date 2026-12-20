@@ -12,6 +12,7 @@ import 'package:mercadocentral_app/core/l10n/catalog_language.dart';
 import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import '../../../core/services/review_service.dart';
 import '../../../theme/mc_colores.dart';
+import '../widgets/ad_immersive_media.dart';
 import '../widgets/ad_spec_highlights.dart';
 import '../widgets/ad_video_box.dart';
 import '../widgets/report_ad_dialog.dart';
@@ -746,6 +747,8 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
                   ),
                 ),
               ),
+
+            AdImmersiveMedia(attributes: _getAttributes()),
 
             // 🎬 Video del anuncio: justo bajo la galería y sus miniaturas,
             // igual que `.detail-video` en product-detail-logic.js de la web.
