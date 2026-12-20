@@ -289,7 +289,7 @@ class _ResultadosBusquedaPageState extends State<ResultadosBusquedaPage> {
               ? 'Resultados para "${_filtros.texto.trim()}"'
               : _filtros.categoria != 'all'
                   ? context.catalogLabel(_filtros.categoria)
-                  : 'Todos los anuncios',
+                  : context.tr('Todos los anuncios', 'All listings'),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
@@ -445,8 +445,8 @@ class _ResultadosBusquedaPageState extends State<ResultadosBusquedaPage> {
   }
 
   Widget _chipOrden() {
-    const etiquetas = {
-      'recent': 'Más recientes',
+    final etiquetas = {
+      'recent': context.tr('Más recientes', 'Newest first'),
       'price-asc': 'Precio: menor a mayor',
       'price-desc': 'Precio: mayor a menor',
     };
@@ -472,7 +472,7 @@ class _ResultadosBusquedaPageState extends State<ResultadosBusquedaPage> {
             const Icon(Icons.sort, size: 15, color: Mc.grisSuave),
             const SizedBox(width: 5),
             Text(
-              etiquetas[_filtros.orden] ?? 'Más recientes',
+              etiquetas[_filtros.orden] ?? etiquetas['recent']!,
               style: const TextStyle(fontSize: 12.5, color: Mc.textoListas),
             ),
             const Icon(Icons.arrow_drop_down, size: 17, color: Mc.grisSuave),
@@ -770,8 +770,8 @@ class _PanelFiltrosState extends State<_PanelFiltros> {
               Row(
                 children: [
                   const Expanded(
-                    child: Text(
-                      'Filtros',
+                    child: AppText(
+                      'Filtros', 'Filters',
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
@@ -798,7 +798,7 @@ class _PanelFiltrosState extends State<_PanelFiltros> {
               DropdownButtonFormField<String>(
                 key: ValueKey('cat_$_categoria'),
                 initialValue: _categoria,
-                decoration: _decoration('Categoría'),
+                decoration: _decoration(context.tr('Categoría', 'Categories')),
                 items: [
                   const DropdownMenuItem(
                       value: 'all', child: AppText('Todas las categorías', "All categories")),
@@ -852,7 +852,7 @@ class _PanelFiltrosState extends State<_PanelFiltros> {
                       controller: _precioMin,
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
-                      decoration: _decoration('Precio mínimo (\$)'),
+                      decoration: _decoration(context.tr('Precio mínimo (\$)', 'Min price')),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -861,7 +861,7 @@ class _PanelFiltrosState extends State<_PanelFiltros> {
                       controller: _precioMax,
                       keyboardType:
                           const TextInputType.numberWithOptions(decimal: true),
-                      decoration: _decoration('Precio máximo (\$)'),
+                      decoration: _decoration(context.tr('Precio máximo (\$)', 'Max price')),
                     ),
                   ),
                 ],
@@ -915,8 +915,8 @@ class _PanelFiltrosState extends State<_PanelFiltros> {
                     borderRadius: BorderRadius.circular(26),
                   ),
                 ),
-                child: const Text(
-                  'Aplicar filtros',
+                child: const AppText(
+                  'Aplicar filtros', 'Apply filters',
                   style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600),
                 ),
               ),
