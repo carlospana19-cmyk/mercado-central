@@ -21,11 +21,20 @@ jobs:
       - name: Preparar compilación de revisión
         working-directory: mercadocentral_app
         run: |
-          sed -i '/^    buildTypes {/a\        debug { applicationIdSuffix = ".revision" }' android/app/build.gradle.kts
+          sufijo=.revision
+          if [ "$GITHUB_REF_NAME" = android/b16-filtros-en ]; then
+            sufijo=.revision.b16
+          fi
+          sed -i "/^    buildTypes {/a\        debug { applicationIdSuffix = \"$sufijo\" }" android/app/build.gradle.kts
           flutter pub get
       - name: Compilar APK
         working-directory: mercadocentral_app
-        run: flutter build apk --debug --target-platform android-arm64
+        run: |
+          if [ "$GITHUB_REF_NAME" = android/b16-filtros-en ]; then
+            flutter build apk --debug --build-number 16
+          else
+            flutter build apk --debug --target-platform android-arm64
+          fi
       - name: Preparar el archivo
         run: |
           nombre=MercadosCentral-revision-visual
