@@ -111,9 +111,12 @@ class _AdMediaEditorState extends State<AdMediaEditor> {
                   }),
                   itemBuilder: (context, index) {
                     final frame = order[index];
-                    final ImageProvider image = draft.frames.isEmpty
-                        ? CachedNetworkImageProvider(draft.savedFrames[frame])
-                        : FileImage(File(draft.frames[frame].path));
+                    final ImageProvider image;
+                    if (draft.frames.isEmpty) {
+                      image = CachedNetworkImageProvider(draft.savedFrames[frame]);
+                    } else {
+                      image = FileImage(File(draft.frames[frame].path));
+                    }
                     return ListTile(
                       key: ValueKey(frame),
                       leading: Image(image: image, width: 48, height: 48, fit: BoxFit.cover),
