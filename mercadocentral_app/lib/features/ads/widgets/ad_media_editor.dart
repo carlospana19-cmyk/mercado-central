@@ -76,8 +76,8 @@ class _AdMediaEditorState extends State<AdMediaEditor> {
     if (path == null || !mounted) return;
     final file = XFile(path);
     if (!await AdMediaDraft.isGlb(file)) {
-      _notice('Elige un archivo GLB 2.0 válido de hasta 10 MB.',
-          'Choose a valid GLB 2.0 file up to 10 MB.');
+      _notice('Elige un archivo GLB 2.0 válido de hasta 5 MB.',
+          'Choose a valid GLB 2.0 file up to 5 MB.');
       return;
     }
     if (!mounted) return;

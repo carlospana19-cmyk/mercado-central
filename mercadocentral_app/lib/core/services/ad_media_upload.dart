@@ -17,7 +17,7 @@ class AdMediaDraft {
   bool picking = false;
 
   static const maxFrames = 24;
-  static const maxModelBytes = 10 * 1024 * 1024;
+  static const maxModelBytes = 5 * 1024 * 1024;
 
   static Future<bool> isGlb(XFile file) async {
     final length = await file.length();
