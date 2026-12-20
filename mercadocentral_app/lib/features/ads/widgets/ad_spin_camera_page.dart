@@ -205,7 +205,7 @@ class _AdSpinCameraPageState extends State<AdSpinCameraPage>
                     fit: BoxFit.cover,
                     excludeFromSemantics: true,
                   ),
-                  separatorBuilder: (_, _) => const SizedBox(width: 6),
+                  separatorBuilder: (_, index) => const SizedBox(width: 6),
                 ),
               ),
             Padding(
