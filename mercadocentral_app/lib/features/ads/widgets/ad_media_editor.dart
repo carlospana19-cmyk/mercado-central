@@ -9,6 +9,7 @@ import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import 'package:mercadocentral_app/core/services/ad_media_upload.dart';
 
 import 'ad_immersive_media.dart';
+import 'ad_spin_camera_page.dart';
 
 class AdMediaEditor extends StatefulWidget {
   const AdMediaEditor({super.key, required this.draft});
@@ -46,6 +47,13 @@ class _AdMediaEditorState extends State<AdMediaEditor> {
     );
   }
 
+  Future<void> _captureFrames() async {
+    final files = await Navigator.of(context).push<List<XFile>>(
+      MaterialPageRoute(builder: (_) => const AdSpinCameraPage()),
+    );
+    if (files != null && mounted) _replaceFrames(files);
+  }
+
   Future<void> _pickFrames() async {
     final files = await ImagePicker().pickMultiImage(
       imageQuality: 80, maxWidth: 1600, maxHeight: 1600,
@@ -64,6 +72,10 @@ class _AdMediaEditorState extends State<AdMediaEditor> {
       }
     }
     if (!mounted) return;
+    _replaceFrames(files);
+  }
+
+  void _replaceFrames(List<XFile> files) {
     draft.frames = files;
     draft.savedFrames = [];
   }
@@ -167,17 +179,21 @@ class _AdMediaEditorState extends State<AdMediaEditor> {
           Text(context.tr('Vista 360° y modelo 3D', '360° view and 3D model'),
               style: Theme.of(context).textTheme.titleMedium),
           Text(context.tr(
-            'Opcional. Selecciona las fotos alrededor del producto en orden de giro. Para 3D, elige un archivo .glb.',
-            'Optional. Select photos taken around the item in rotation order. For 3D, choose a .glb file.',
+            'Fotografía el producto desde varios ángulos en orden de giro. Para 3D, elige un archivo .glb.',
+            'Photograph the item from multiple angles in rotation order. For 3D, choose a .glb file.',
           )),
           Wrap(
             spacing: 8,
             children: [
-              OutlinedButton(
+              OutlinedButton.icon(
+                onPressed: busy ? null : () => _run(_captureFrames),
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: Text(context.tr('Cámara 360°', '360° camera')),
+              ),
+              OutlinedButton.icon(
                 onPressed: busy ? null : () => _run(_pickFrames),
-                child: Text(frameCount == 0
-                    ? context.tr('Añadir fotos 360°', 'Add 360° photos')
-                    : context.tr('Cambiar fotos 360° ($frameCount)', 'Replace 360° photos ($frameCount)')),
+                icon: const Icon(Icons.photo_library_outlined),
+                label: Text(context.tr('Galería 360°', '360° gallery')),
               ),
               if (frameCount >= 2) ...[
                 TextButton(

@@ -3,7 +3,7 @@ description: "Mercados Central: compra, vende y encuentra anuncios clasificados 
 publish_to: 'none'
 # versión visible (1.0.0) + número de compilación (+1). En cada subida a Google
 # Play el número después del + debe ser MAYOR que el anterior.
-version: 1.0.0+19
+version: 1.0.0+20
 
 environment:
   sdk: ^3.1.5
@@ -17,6 +17,7 @@ dependencies:
   cupertino_icons: ^1.0.2
   supabase_flutter: ^2.4.0
   image_picker: ^1.2.1
+  camera: 0.11.2+1
   file_picker: ^8.3.7
   font_awesome_flutter: ^11.0.0
   url_launcher: ^6.2.6
