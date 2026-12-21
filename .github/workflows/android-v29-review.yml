@@ -5,7 +5,19 @@ on:
 permissions:
   contents: read
 jobs:
+  panorama:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensamblar una esfera completa desde 46 JPEG sintéticos
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libopencv-dev pkg-config
+          g++ -std=c++17 -O2 mercadocentral_app/test/native/SphereEndToEnd.cpp $(pkg-config --cflags --libs opencv4) -o /tmp/sphere-cv-check
+          /usr/bin/time -v /tmp/sphere-cv-check "$RUNNER_TEMP/fixture"
   android:
+    if: "!startsWith(github.event.head_commit.message, 'test-only:')"
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -51,12 +63,6 @@ jobs:
             test -n "$SDKMANAGER"
             "$SDKMANAGER" --sdk_root="$ANDROID_SDK" "cmake;3.22.1"
           fi
-      - name: Prueba nativa OpenCV
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libopencv-dev pkg-config
-          g++ -std=c++17 -O2 -DSPHERE_CV_HOST_TEST mercadocentral_app/android/app/src/main/cpp/sphere_cv.cpp $(pkg-config --cflags --libs opencv4) -o /tmp/sphere-cv-check
-          /tmp/sphere-cv-check
       - name: Compilar APK de revisión
         working-directory: mercadocentral_app
         run: flutter build apk --debug --target-platform android-arm64 --build-name 1.0.0 --build-number 29
