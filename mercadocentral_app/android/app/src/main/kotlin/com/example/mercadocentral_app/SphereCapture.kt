@@ -12,8 +12,8 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import kotlin.math.*
 
-/** Experimental sensor-based equirectangular reprojection. One winning ray
- * per pixel, no fabricated content or repeated end frame. */
+/** Sensor-prior visual registration with selective seam blending.
+ * Coverage remains based on real projected photographs. */
 internal class SphereCapture(
     private val context: Context,
     private val reportProgress: (String, Double, String) -> Unit = { _, _, _ -> }
@@ -99,6 +99,7 @@ internal class SphereCapture(
                     val w = 2048; val h = 1024; val count = w*h
                     val raysX = FloatArray(count); val raysY = FloatArray(count); val raysZ = FloatArray(count)
                     val scores = FloatArray(count)
+                    val totals = FloatArray(count)
                     val pixels = IntArray(count)
                     val origin = requireNotNull(call.argument<Double>("origin"))
                     // Precompute the trigonometry once per column/row, rather
@@ -122,8 +123,8 @@ internal class SphereCapture(
                         } catch (e: Exception) {
                             throw CaptureFailure((e as? CaptureFailure)?.code ?: "photo_decode", index)
                         }
-                        val matrix = (frame["matrix"] as List<*>).map { (it as Number).toFloat() }
-                        if (matrix.size != 9 || matrix.any { !it.isFinite() }) throw CaptureFailure("photo_pose", index)
+                        val sensorMatrix = (frame["matrix"] as List<*>).map { (it as Number).toFloat() }.toFloatArray()
+                        if (sensorMatrix.size != 9 || sensorMatrix.any { !it.isFinite() }) throw CaptureFailure("photo_pose", index)
                         val photo = try { readPortrait(file) } catch(e: Exception) {
                             throw CaptureFailure("photo_decode", index)
                         }
@@ -133,15 +134,20 @@ internal class SphereCapture(
                             val source = IntArray(pw*ph)
                             photo.getPixels(source,0,pw,0,0,pw,ph)
                             val fx = max(pw/lens[0], ph/lens[1]).toFloat()
+                            val registration = SphereStitch.register(sensorMatrix,source,pw,ph,fx,
+                                pixels,scores,w,h,raysX,raysY,raysZ)
+                            val matrix = registration.matrix
                             for (i in 0 until count) {
                                 val x = raysX[i]; val y = raysY[i]; val z = raysZ[i]
                                 val forward = -(matrix[2]*x + matrix[5]*y + matrix[8]*z)
-                                if (forward <= scores[i] || forward <= 0f) continue
+                                if (forward <= 0f) continue
                                 val sx = pw*.5f + fx*(matrix[0]*x + matrix[3]*y + matrix[6]*z)/forward
                                 val sy = ph*.5f - fx*(matrix[1]*x + matrix[4]*y + matrix[7]*z)/forward
                                 if (sx < 2 || sy < 2 || sx >= pw-2 || sy >= ph-2) continue
-                                scores[i] = forward
-                                pixels[i] = source[sy.toInt()*pw+sx.toInt()]
+                                val weight = SphereStitch.weight(sx,sy,pw,ph,forward)
+                                val sampled = SphereStitch.sample(source,pw,sx,sy)
+                                val color = SphereStitch.adjustExposure(sampled,registration.exposureOffset)
+                                SphereStitch.merge(i,color,weight,pixels,scores,totals)
                             }
                         } finally { photo.recycle() }
                         progress(.05 + .85 * (index+1) / frames.size, "project")
