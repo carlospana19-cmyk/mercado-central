@@ -66,7 +66,15 @@ int main(int argc,char** argv) {
         Fixture f(argv[1]);
         if(f.paths.size()!=46) return 2;
         std::string output=f.dir+"/result.jpg";
-        auto code=compose(f.paths,f.poses,f.lensX,f.lensY,f.origin,2048,output);
+        double previous=0;
+        std::string stage;
+        auto progress=[&](double value,const char* step){
+            if(previous>value+1e-7||value>1)throw std::runtime_error("bad progress");
+            if(stage!=step)std::cout<<step<<" "<<value<<std::endl;
+            previous=value;stage=step;
+        };
+        auto code=compose(f.paths,f.poses,f.lensX,f.lensY,f.origin,2048,output,progress);
+        if(!code.empty()&&code[0]==0&&previous<.96) return 7;
         std::cout<<"46 views incl. poles, compose result";
         for(double x:code) std::cout<<" "<<x;
         std::cout<<std::endl;

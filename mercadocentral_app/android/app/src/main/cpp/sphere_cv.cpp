@@ -10,12 +10,14 @@
 #include <opencv2/stitching/detail/seam_finders.hpp>
 #include <opencv2/stitching/detail/exposure_compensate.hpp>
 #include <algorithm>
+#include <functional>
+#include <opencv2/core/ocl.hpp>
 #include <cmath>
 #include <string>
 #include <vector>
 
 // 0=complete, 1=missing real coverage, -1=visual registration failed,
-// -2=processing failed, -3=memory failure. No sensor-only fallback.
+// -2=OpenCV, -3=memory, -4=input, -5=encoding, -6=storage.
 namespace {
 constexpr double PI=3.14159265358979323846;
 using Result = std::vector<double>;
@@ -29,12 +31,8 @@ struct Tile {
     cv::Rect low;
     cv::UMat image, mask;
 };
-cv::Matx33f mat33(const cv::Mat& mat) {
-    cv::Mat f; mat.convertTo(f,CV_32F);
-    cv::Matx33f m;
-    for(int y=0;y<3;++y) for(int x=0;x<3;++x) m(y,x)=f.at<float>(y,x);
-    return m;
-}
+using Progress=std::function<void(double,const char*)>;
+#include "sphere_alignment.hpp"
 cv::Mat read(const std::string& path) {
     return cv::imread(path,cv::IMREAD_COLOR|cv::IMREAD_IGNORE_ORIENTATION);
 }
@@ -66,14 +64,17 @@ void warp(const cv::Mat& source,const Camera& c,int width,int height,double orig
     cv::remap(source,image,mx,my,cv::INTER_LINEAR,cv::BORDER_CONSTANT);
 }
 Result compose(const std::vector<std::string>& paths,const std::vector<float>& poses,
-               double lensX,double lensY,double origin,int width,const std::string& output) {
+               double lensX,double lensY,double origin,int width,const std::string& output,
+               const Progress& notify=[](double,const char*){}) {
     const int n=paths.size(),height=width/2, lw=width/4,lh=height/4;
-    if(n<6||n>120||poses.size()!=size_t(n*9)||width<2048||width>4096)return {-2};
+    if(n<6||n>120||poses.size()!=size_t(n*9)||width<2048||width>4096||width%32||!std::isfinite(origin)||
+       !(lensX>=.2&&lensX<=4&&lensY>=.2&&lensY<=4))return {-2};
     cv::setNumThreads(2);
+    cv::ocl::setUseOpenCL(false);
     std::vector<cv::Mat> images;
     std::vector<cv::Matx33f> sensors;
     for(int i=0;i<n;++i){
-        cv::Mat full=read(paths[i]);if(full.empty())return {-2};
+        cv::Mat full=read(paths[i]);if(full.empty())return {-4,double(i)};
         cv::Mat small;double scale=std::min(1.,640./std::max(full.cols,full.rows));
         cv::resize(full,small,cv::Size(),scale,scale,cv::INTER_AREA);
         images.push_back(small);
@@ -81,44 +82,12 @@ Result compose(const std::vector<std::string>& paths,const std::vector<float>& p
         for(int y=0;y<3;++y)for(int x=0;x<3;++x)
             r(y,x)=poses[9*i+3*y+x]*(x==0?1.f:-1.f);
         sensors.push_back(r);
+        notify(.20+.05*(i+1)/n,"decode");
     }
-    auto stitcher=cv::Stitcher::create(cv::Stitcher::PANORAMA);
-    stitcher->setRegistrationResol(-1);
-    stitcher->setWaveCorrection(false);
-    stitcher->setFeaturesFinder(cv::SIFT::create(1800));
-#if CV_VERSION_MAJOR > 4 || (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 12)
-    // The capture guide intentionally overlaps; do not discard strong
-    // neighboring matches solely because their confidence exceeds 3.
-    stitcher->setFeaturesMatcher(cv::detail::BestOf2NearestMatcher::create(false,.3f,6,6,3.4));
-#endif
-    stitcher->setPanoConfidenceThresh(0.55);
-    cv::Mat match(n,n,CV_8U,cv::Scalar(0));
-    for(int i=0;i<n;++i)for(int j=0;j<n;++j)if(i!=j){
-        float dot=0;for(int k=0;k<3;++k)dot+=sensors[i](k,2)*sensors[j](k,2);
-        if(dot>-.28f)match.at<uchar>(i,j)=255;
-    }
-    auto mask=match.getUMat(cv::ACCESS_READ);stitcher->setMatchingMask(mask);
-    if(stitcher->estimateTransform(images)!=cv::Stitcher::OK)return {-1};
-    auto params=stitcher->cameras();auto component=stitcher->component();
-    // Never publish a panorama silently dropping featureless photographs.
-    if(params.size()!=size_t(n)||component.size()!=size_t(n))return {-1};
-    int anchor=-1;for(int j=0;j<n;++j)if(component[j]==0)anchor=j;
-    if(anchor<0)return {-1};
-    cv::Matx33f common=sensors[0]*mat33(params[anchor].R).t();
     std::vector<Camera> cameras(n);
-    for(int j=0;j<n;++j){
-        int i=component[j];if(i<0||i>=n)return {-1};
-        const auto& p=params[j];
-        auto R=common*mat33(p.R);
-        float dot=0;for(int k=0;k<3;++k)dot+=R(k,2)*sensors[i](k,2);
-        double expected=std::max(images[i].cols/lensX,images[i].rows/lensY);
-        // Prevent a convincing but geometrically unrelated repeated-pattern match.
-        if(dot<std::cos(25.*PI/180.)||!std::isfinite(p.focal)||
-           p.focal<expected*.55||p.focal>expected*1.8||
-           !std::isfinite(p.aspect)||p.aspect<.75||p.aspect>1.3)return {-1};
-        cameras[i]={R,float(p.focal),float(p.focal*p.aspect),float(p.ppx),float(p.ppy),images[i].size()};
-    }
-    stitcher.release();
+    int unsupported=0;
+    if(!alignViews(images,sensors,lensX,lensY,cameras,notify,unsupported))return {-1};
+    notify(.57,"project");
     std::vector<Tile> tiles;
     std::vector<cv::Point> corners;
     std::vector<cv::UMat> colorLow,maskLow;
@@ -140,6 +109,8 @@ Result compose(const std::vector<std::string>& paths,const std::vector<float>& p
             color(b).copyTo(t.image);valid(b).copyTo(t.mask);
             tiles.push_back(t);corners.push_back(b.tl());colorLow.push_back(t.image);maskLow.push_back(t.mask.clone());
         }
+        images[i].release();
+        notify(.57+.095*(i+1)/n,"project");
     }
     // No fabricated coverage: measure actual warped pixels, not target count.
     auto missing=[&](const cv::Mat& valid)->Result {
@@ -159,65 +130,122 @@ Result compose(const std::vector<std::string>& paths,const std::vector<float>& p
            origin+2*PI*((bx+.5)/valid.cols-.5),PI/2-PI*(by+.5)/valid.rows,double(absent)};
     };
     auto gap=missing(coverageLow);if(gap[0]!=0)return gap;
+    notify(.67,"exposure");
     auto exposure=cv::detail::ExposureCompensator::createDefault(cv::detail::ExposureCompensator::GAIN);
     exposure->feed(corners,colorLow,maskLow);
     std::vector<cv::UMat> floats;
     for(int i=0;i<int(colorLow.size());++i){
         exposure->apply(i,corners[i],colorLow[i],maskLow[i]);
         cv::UMat f;colorLow[i].convertTo(f,CV_32F);floats.push_back(f);
+        tiles[i].image.release();
     }
-    cv::detail::GraphCutSeamFinder seam(cv::detail::GraphCutSeamFinder::COST_COLOR_GRAD);
-    seam.find(floats,corners,maskLow);
-    floats.clear();colorLow.clear();images.clear();
-    cv::detail::MultiBandBlender blender(false,4);
-    blender.prepare(cv::Rect(0,0,width,height));
+    colorLow.clear();
+    notify(.69,"seams");
+    try {
+        cv::detail::GraphCutSeamFinder seam(cv::detail::GraphCutSeamFinder::COST_COLOR_GRAD);
+        seam.find(floats,corners,maskLow);
+    } catch(const cv::Exception& e) {
+        if(e.code==cv::Error::StsNoMem)throw;
+        for(size_t i=0;i<tiles.size();i++)maskLow[i]=tiles[i].mask.clone();
+        cv::detail::VoronoiSeamFinder seam;
+        seam.find(floats,corners,maskLow);
+    }
+    floats.clear();
+    std::vector<cv::Mat> cuts(tiles.size());
+    for(size_t i=0;i<tiles.size();i++){
+        cv::dilate(maskLow[i].getMat(cv::ACCESS_READ),cuts[i],cv::Mat());
+        tiles[i].mask.release();
+    }
+    maskLow.clear();
+    // Process a limited number of rows, with a common pyramid grid and
+    // overlapping borders. Retain original source pixels for seam-mask gaps.
+    cv::Mat jpg(height,width,CV_8UC3);
     cv::Mat coverage=cv::Mat::zeros(height,width,CV_8U);
-    for(int j=0;j<int(tiles.size());++j){
-        const auto& t=tiles[j];cv::Mat source=read(paths[t.frame]);if(source.empty())return {-2};
-        cv::Rect r(t.low.x*4,t.low.y*4,t.low.width*4,t.low.height*4);
-        cv::Mat color,valid;warp(source,cameras[t.frame],width,height,origin,r,color,valid);
-        cv::Mat sub=coverage(r);cv::bitwise_or(sub,valid,sub);
-        // Enlarge the seam locally, then multiband blend, intersecting real pixels.
-        cv::Mat seamMask,large;cv::dilate(maskLow[j].getMat(cv::ACCESS_READ),seamMask,cv::Mat());
-        cv::resize(seamMask,large,valid.size(),0,0,cv::INTER_LINEAR);
-        cv::bitwise_and(large,valid,large);
-        exposure->apply(j,corners[j],color,valid);
-        cv::Mat signedColor;color.convertTo(signedColor,CV_16S);
-        blender.feed(signedColor,large,r.tl());
+    const int rows=256, margin=48;
+    for(int top=0;top<height;top+=rows){
+        int start=std::max(0,top-margin),end=std::min(height,top+rows+margin);
+        int last=std::min(top+rows,height);
+        cv::Rect strip(0,start,width,end-start);
+        cv::Mat direct=cv::Mat::zeros(strip.size(),CV_8UC3);
+        cv::detail::MultiBandBlender blender(false,3);
+        blender.prepare(strip);
+        int fed=0;
+        for(int j=0;j<int(tiles.size());++j){
+            const auto& t=tiles[j];
+            cv::Rect full(t.low.x*4,t.low.y*4,t.low.width*4,t.low.height*4);
+            cv::Rect r=full&strip;
+            if(r.empty())continue;
+            cv::Mat source=read(paths[t.frame]);if(source.empty())return {-4,double(t.frame)};
+            cv::Mat color,valid;warp(source,cameras[t.frame],width,height,origin,r,color,valid);
+            if(!cv::countNonZero(valid))continue;
+            cv::Mat sub=coverage(r);
+            cv::bitwise_or(sub,valid,sub);
+            exposure->apply(j,corners[j],color,valid);
+            color.copyTo(direct(r-strip.tl()),valid);
+            cv::Mat large;
+            const cv::Rect crop(0,(r.y-full.y)/4,t.low.width,r.height/4);
+            cv::resize(cuts[j](crop),large,valid.size(),0,0,cv::INTER_LINEAR);
+            cv::bitwise_and(large,valid,large);
+            if(!cv::countNonZero(large))continue;
+            cv::Mat signedColor;color.convertTo(signedColor,CV_16S);
+            blender.feed(signedColor,large,r.tl());fed++;
+        }
+        if(fed){
+            cv::Mat result,finalMask,blended;
+            blender.blend(result,finalMask);
+            result.convertTo(blended,CV_8U);
+            blended.copyTo(direct,finalMask);
+        }
+        direct.rowRange(top-start,last-start).copyTo(jpg.rowRange(top,last));
+        notify(.71+.25*last/height,"blend");
     }
     gap=missing(coverage);if(gap[0]!=0)return gap;
-    cv::Mat result,finalMask;blender.blend(result,finalMask);
-    if(cv::countNonZero(finalMask)!=width*height)return {-2}; // no black/fabricated seam holes
-    cv::Mat jpg;result.convertTo(jpg,CV_8U);
+    notify(.97,"encode");
     for(int quality:{94,90,85,78}){
-        std::vector<uchar> bytes;if(!cv::imencode(".jpg",jpg,bytes,{cv::IMWRITE_JPEG_QUALITY,quality}))return {-2};
+        std::vector<uchar> bytes;
+        if(!cv::imencode(".jpg",jpg,bytes,{cv::IMWRITE_JPEG_QUALITY,quality}))return {-5};
         if(bytes.size()>5242880)continue;
-        FILE* f=std::fopen(output.c_str(),"wb");if(!f)return {-2};
-        size_t written=std::fwrite(bytes.data(),1,bytes.size(),f);std::fclose(f);
-        return written==bytes.size()?Result{0}:Result{-2};
+        FILE* f=std::fopen(output.c_str(),"wb");if(!f)return {-6};
+        size_t written=std::fwrite(bytes.data(),1,bytes.size(),f);
+        bool ok=std::fclose(f)==0;
+        return ok&&written==bytes.size()?Result{0,double(unsupported)}:Result{-6};
     }
-    return {-2};
+    return {-5};
 }
 }
 #ifndef SPHERE_CV_HOST_TEST
 extern "C" JNIEXPORT jdoubleArray JNICALL
 Java_com_example_mercadocentral_1app_SphereCv_nativeCompose(JNIEnv* env,jobject,
     jobjectArray input,jfloatArray matrices,jdouble lensX,jdouble lensY,jdouble origin,
-    jint width,jstring target){
+    jint width,jstring target,jobject callback){
     Result r;
     try {
+        auto callbackClass=env->GetObjectClass(callback);
+        auto report=env->GetMethodID(callbackClass,"report","(DLjava/lang/String;)V");
+        if(!report||env->ExceptionCheck())return nullptr;
+        Progress notify=[&](double value,const char* stage){
+            auto s=env->NewStringUTF(stage);
+            if(!s)throw std::bad_alloc();
+            env->CallVoidMethod(callback,report,value,s);
+            env->DeleteLocalRef(s);
+            if(env->ExceptionCheck())throw std::runtime_error("callback");
+        };
         std::vector<std::string> paths;
         for(jsize i=0;i<env->GetArrayLength(input);++i){
             auto s=static_cast<jstring>(env->GetObjectArrayElement(input,i));
-            const char* p=env->GetStringUTFChars(s,nullptr);paths.emplace_back(p);env->ReleaseStringUTFChars(s,p);env->DeleteLocalRef(s);
+            const char* p=env->GetStringUTFChars(s,nullptr);if(!p)return nullptr;
+            paths.emplace_back(p);env->ReleaseStringUTFChars(s,p);env->DeleteLocalRef(s);
         }
         std::vector<float> poses(env->GetArrayLength(matrices));env->GetFloatArrayRegion(matrices,0,poses.size(),poses.data());
-        const char* p=env->GetStringUTFChars(target,nullptr);std::string path=p;env->ReleaseStringUTFChars(target,p);
-        r=compose(paths,poses,lensX,lensY,origin,width,path);
+        const char* p=env->GetStringUTFChars(target,nullptr);if(!p)return nullptr;
+        std::string path=p;env->ReleaseStringUTFChars(target,p);
+        r=compose(paths,poses,lensX,lensY,origin,width,path,notify);
     }catch(const std::bad_alloc&){r={-3};}
-    catch(const cv::Exception& e){r={e.code==cv::Error::StsNoMem?-3.:-2.};}
+    catch(const cv::Exception& e){r={e.code==cv::Error::StsNoMem?-3.:-2.,double(e.code)};}
     catch(...){r={-2};}
-    auto out=env->NewDoubleArray(r.size());env->SetDoubleArrayRegion(out,0,r.size(),r.data());return out;
+    if(env->ExceptionCheck())return nullptr;
+    auto out=env->NewDoubleArray(r.size());if(!out)return nullptr;
+    env->SetDoubleArrayRegion(out,0,r.size(),r.data());return out;
 }
 #else
 int main(){
