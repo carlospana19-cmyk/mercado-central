@@ -86,6 +86,11 @@ Result compose(const std::vector<std::string>& paths,const std::vector<float>& p
     stitcher->setRegistrationResol(-1);
     stitcher->setWaveCorrection(false);
     stitcher->setFeaturesFinder(cv::SIFT::create(1800));
+#if CV_VERSION_MAJOR > 4 || (CV_VERSION_MAJOR == 4 && CV_VERSION_MINOR >= 12)
+    // The capture guide intentionally overlaps; do not discard strong
+    // neighboring matches solely because their confidence exceeds 3.
+    stitcher->setFeaturesMatcher(cv::detail::BestOf2NearestMatcher::create(false,.3f,6,6,3.4));
+#endif
     stitcher->setPanoConfidenceThresh(0.55);
     cv::Mat match(n,n,CV_8U,cv::Scalar(0));
     for(int i=0;i<n;++i)for(int j=0;j<n;++j)if(i!=j){
@@ -223,17 +228,30 @@ int main(){
     if(mask.at<uchar>(256,512)!=255 || mask.at<uchar>(256,0)!=0 ||
        mask.at<uchar>(0,512)!=0 || mask.at<uchar>(511,512)!=0 ||
        img.at<cv::Vec3b>(256,512)!=cv::Vec3b(100,150,200)) return 1;
-    // Check OpenCV visual-feature pipeline with known overlapping crops.
-    cv::Mat texture(480,640,CV_8UC3);
-    cv::RNG rng(29);rng.fill(texture,cv::RNG::UNIFORM,0,256);
-    cv::GaussianBlur(texture,texture,cv::Size(3,3),0);
-    std::vector<cv::Mat> views={texture(cv::Rect(0,0,480,480)).clone(),
-        texture(cv::Rect(160,0,480,480)).clone()};
+    // Generate a pure rotation about one optical center, rather than
+    // translating image crops (which does not model a spherical camera).
+    cv::Mat texture(480,640,CV_8UC3,cv::Scalar(80,105,125));
+    cv::RNG rng(29);
+    for(int i=0;i<220;++i){
+        cv::Point pt(rng.uniform(12,628),rng.uniform(12,468));
+        cv::circle(texture,pt,rng.uniform(3,13),cv::Scalar(rng.uniform(0,256),
+            rng.uniform(0,256),rng.uniform(0,256)),rng.uniform(1,4),cv::LINE_AA);
+        cv::line(texture,pt,pt+cv::Point(rng.uniform(-25,25),rng.uniform(-25,25)),
+            cv::Scalar(rng.uniform(0,256),rng.uniform(0,256),rng.uniform(0,256)),2,cv::LINE_AA);
+    }
+    cv::Matx33d K(460,0,320,0,460,240,0,0,1);
+    double a=15*PI/180;
+    cv::Matx33d R(std::cos(a),0,std::sin(a),0,1,0,-std::sin(a),0,std::cos(a));
+    cv::Mat shifted;
+    cv::warpPerspective(texture,shifted,cv::Mat(K*R*K.inv()),texture.size());
+    std::vector<cv::Mat> views={texture,shifted};
     auto stitch=cv::Stitcher::create(cv::Stitcher::PANORAMA);
-    stitch->setFeaturesFinder(cv::SIFT::create(1800));
+    stitch->setFeaturesFinder(cv::SIFT::create(180));
     stitch->setWaveCorrection(false);
-    if(stitch->estimateTransform(views)!=cv::Stitcher::OK ||
-       stitch->component().size()!=2) return 2;
+    stitch->setPanoConfidenceThresh(.55);
+    auto status=stitch->estimateTransform(views);
+    std::printf("Rotated-view registration status=%d\n",int(status));
+    if(status!=cv::Stitcher::OK || stitch->component().size()!=2) return 2;
     std::puts("Projection and overlapping-image registration passed.");
     return 0;
 }
