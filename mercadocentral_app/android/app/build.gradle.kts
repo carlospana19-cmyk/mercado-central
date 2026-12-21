@@ -28,6 +28,13 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
@@ -46,6 +53,12 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DOpenCV_DIR=" + (System.getenv("OPENCV_ANDROID_SDK") ?: rootProject.file("OpenCV-android-sdk").absolutePath) + "/sdk/native/jni", "-DANDROID_STL=c++_shared")
+                abiFilters += listOf("arm64-v8a")
+            }
+        }
         manifestPlaceholders["MAPS_API_KEY"] = localProps.getProperty("MAPS_API_KEY") ?: ""
     }
 
@@ -61,7 +74,7 @@ android {
     }
 
     buildTypes {
-        debug { applicationIdSuffix = ".revision.v28" }
+        debug { applicationIdSuffix = ".revision.v29" }
         release {
             signingConfig = if (keyPropsFile.exists()) {
                 signingConfigs.getByName("release")

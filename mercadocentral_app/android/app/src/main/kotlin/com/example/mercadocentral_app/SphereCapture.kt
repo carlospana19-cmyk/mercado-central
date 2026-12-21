@@ -12,8 +12,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import kotlin.math.*
 
-/** Sensor-prior visual registration with selective seam blending.
- * Coverage remains based on real projected photographs. */
+/** Native OpenCV global registration, spherical projection and blending. */
 internal class SphereCapture(
     private val context: Context,
     private val reportProgress: (String, Double, String) -> Unit = { _, _, _ -> }
@@ -89,6 +88,36 @@ internal class SphereCapture(
                     }
                     result.success(best >= .70)
                 }
+                "exportCapture" -> {
+                    val frames = requireNotNull(call.argument<List<Map<String,Any>>>("frames"))
+                    require(frames.size in 1..120)
+                    val lens = requireNotNull(call.argument<List<Double>>("lens"))
+                    val origin = requireNotNull(call.argument<Double>("origin"))
+                    val archive = File.createTempFile("mercados-captura-", ".zip", context.cacheDir)
+                    try {
+                        val metadata = org.json.JSONObject()
+                        metadata.put("version",29)
+                        metadata.put("lens",org.json.JSONArray(lens))
+                        metadata.put("origin",origin)
+                        val list=org.json.JSONArray()
+                        java.util.zip.ZipOutputStream(archive.outputStream().buffered()).use { zip ->
+                            frames.forEachIndexed { index, frame ->
+                                val file=cachedPhoto(frame["path"] as String)
+                                val name="capture_%03d.jpg".format(java.util.Locale.ROOT,index+1)
+                                zip.putNextEntry(java.util.zip.ZipEntry(name))
+                                file.inputStream().use { it.copyTo(zip) }
+                                zip.closeEntry()
+                                list.put(org.json.JSONObject().put("file",name)
+                                    .put("matrix",org.json.JSONArray(frame["matrix"] as List<*>)))
+                            }
+                            metadata.put("frames",list)
+                            zip.putNextEntry(java.util.zip.ZipEntry("capture.json"))
+                            zip.write(metadata.toString().toByteArray(Charsets.UTF_8))
+                            zip.closeEntry()
+                        }
+                        result.success(archive.absolutePath)
+                    } catch(e: Exception) { archive.delete(); throw e }
+                }
                 "compose" -> {
                     val frames = requireNotNull(call.argument<List<Map<String,Any>>>("frames"))
                     val lens = requireNotNull(call.argument<List<Double>>("lens"))
@@ -96,85 +125,63 @@ internal class SphereCapture(
                     val session = requireNotNull(call.argument<String>("session"))
                     fun progress(value: Double, stage: String) = reportProgress(session, value, stage)
                     progress(0.0, "prepare")
-                    val w = 2048; val h = 1024; val count = w*h
-                    val raysX = FloatArray(count); val raysY = FloatArray(count); val raysZ = FloatArray(count)
-                    val scores = FloatArray(count)
-                    val totals = FloatArray(count)
-                    val pixels = IntArray(count)
                     val origin = requireNotNull(call.argument<Double>("origin"))
-                    // Precompute the trigonometry once per column/row, rather
-                    // than repeating the same sin/cos operations for every pixel.
-                    val sinYaw = FloatArray(w) { x -> sin(origin + 2*PI*((x+.5)/w-.5)).toFloat() }
-                    val cosYaw = FloatArray(w) { x -> cos(origin + 2*PI*((x+.5)/w-.5)).toFloat() }
-                    for (y in 0 until h) {
-                        val pitch = PI/2 - PI*(y+.5)/h
-                        val cp = cos(pitch).toFloat()
-                        val sp = sin(pitch).toFloat()
-                        for (x in 0 until w) {
-                            val i = y*w+x
-                            raysX[i] = sinYaw[x]*cp
-                            raysY[i] = cosYaw[x]*cp
-                            raysZ[i] = sp
-                        }
-                    }
-                    for ((index, frame) in frames.withIndex()) {
-                        val file = try {
-                            cachedPhoto(frame["path"] as String).also { checkPhoto(it) }
-                        } catch (e: Exception) {
-                            throw CaptureFailure((e as? CaptureFailure)?.code ?: "photo_decode", index)
-                        }
-                        val sensorMatrix = (frame["matrix"] as List<*>).map { (it as Number).toFloat() }.toFloatArray()
-                        if (sensorMatrix.size != 9 || sensorMatrix.any { !it.isFinite() }) throw CaptureFailure("photo_pose", index)
-                        val photo = try { readPortrait(file) } catch(e: Exception) {
-                            throw CaptureFailure("photo_decode", index)
-                        }
-                        try {
-                            val pw = photo.width; val ph = photo.height
-                            if (ph < pw) throw CaptureFailure("photo_orientation", index)
-                            val source = IntArray(pw*ph)
-                            photo.getPixels(source,0,pw,0,0,pw,ph)
-                            val fx = max(pw/lens[0], ph/lens[1]).toFloat()
-                            val registration = SphereStitch.register(sensorMatrix,source,pw,ph,fx,
-                                pixels,scores,w,h,raysX,raysY,raysZ)
-                            val matrix = registration.matrix
-                            for (i in 0 until count) {
-                                val x = raysX[i]; val y = raysY[i]; val z = raysZ[i]
-                                val forward = -(matrix[2]*x + matrix[5]*y + matrix[8]*z)
-                                if (forward <= 0f) continue
-                                val sx = pw*.5f + fx*(matrix[0]*x + matrix[3]*y + matrix[6]*z)/forward
-                                val sy = ph*.5f - fx*(matrix[1]*x + matrix[4]*y + matrix[7]*z)/forward
-                                if (sx < 2 || sy < 2 || sx >= pw-2 || sy >= ph-2) continue
-                                val weight = SphereStitch.weight(sx,sy,pw,ph,forward)
-                                val sampled = SphereStitch.sample(source,pw,sx,sy)
-                                val color = SphereStitch.adjustExposure(sampled,registration.exposureOffset)
-                                SphereStitch.merge(i,color,weight,pixels,scores,totals)
-                            }
-                        } finally { photo.recycle() }
-                        progress(.05 + .85 * (index+1) / frames.size, "project")
-                    }
-                    progress(.92, "coverage")
-                    val gap = missingRegion(scores, w, h, origin)
-                    if (gap != null) {
-                        result.success(mapOf("status" to "missing", "missingPixels" to gap.count,
-                            "coverage" to 1.0-gap.count.toDouble()/count,
-                            "yaw" to gap.yaw, "pitch" to gap.pitch))
-                        return
-                    }
-                    progress(.96, "export")
-                    val bitmap = Bitmap.createBitmap(pixels,w,h,Bitmap.Config.ARGB_8888)
+                    val matrix = FloatArray(frames.size * 9)
+                    val normalized = ArrayList<File>()
                     try {
-                        output = File.createTempFile("sphere-", ".jpg", context.cacheDir)
-                        output.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90,it)) }
-                        check(output.length() in 1..5242880L)
-                        progress(1.0, "complete")
-                        result.success(mapOf("status" to "complete", "path" to output.absolutePath))
-                    } finally { bitmap.recycle() }
+                        for ((index, frame) in frames.withIndex()) {
+                            val file = try {
+                                cachedPhoto(frame["path"] as String).also { checkPhoto(it) }
+                            } catch(e: Exception) {
+                                throw CaptureFailure((e as? CaptureFailure)?.code ?: "photo_decode",index)
+                            }
+                            val pose=(frame["matrix"] as List<*>).map { (it as Number).toFloat() }
+                            if(pose.size!=9 || pose.any { !it.isFinite() }) throw CaptureFailure("photo_pose",index)
+                            pose.forEachIndexed { j,v -> matrix[index*9+j]=v }
+                            val photo=try { readPortrait(file,1600) } catch(e: Exception) {
+                                throw CaptureFailure("photo_decode",index)
+                            }
+                            try {
+                                val temp=File.createTempFile("sphere-cv-", ".jpg",context.cacheDir)
+                                normalized.add(temp)
+                                temp.outputStream().use { check(photo.compress(Bitmap.CompressFormat.JPEG,96,it)) }
+                            } finally { photo.recycle() }
+                            progress(.20*(index+1)/frames.size,"prepare")
+                        }
+                        val destination=File.createTempFile("sphere-", ".jpg", context.cacheDir)
+                        output=destination
+                        val memory=(context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).memoryClass
+                        val width=if(memory>=256)4096 else 3072
+                        progress(.25,"register")
+                        val native=SphereCv.nativeCompose(normalized.map { it.absolutePath }.toTypedArray(),
+                            matrix,lens[0],lens[1],origin,width,destination.absolutePath)
+                        when(native.firstOrNull()?.toInt()) {
+                            0 -> {
+                                check(destination.length() in 1..5242880L)
+                                progress(1.0,"complete")
+                                result.success(mapOf("status" to "complete","path" to destination.absolutePath))
+                            }
+                            1 -> {
+                                destination.delete()
+                                require(native.size==5)
+                                result.success(mapOf("status" to "missing","coverage" to native[1],
+                                    "yaw" to native[2],"pitch" to native[3],"missingPixels" to native[4].toInt()))
+                            }
+                            -1 -> throw CaptureFailure("sphere_registration")
+                            -3 -> throw CaptureFailure("sphere_memory")
+                            else -> throw CaptureFailure("compose_processing")
+                        }
+                    } finally { normalized.forEach { it.delete() } }
+
                 }
                 else -> result.notImplemented()
             }
         } catch (e: CaptureFailure) {
             output?.delete()
             result.error(e.code, e.code, e.index)
+        } catch (e: LinkageError) {
+            output?.delete()
+            result.error("sphere_engine", "OpenCV native library unavailable", null)
         } catch (e: OutOfMemoryError) {
             output?.delete()
             result.error("sphere_memory", "Not enough memory to compose the panorama", null)
@@ -190,11 +197,11 @@ internal class SphereCapture(
         }
     }
 
-    private fun readPortrait(file: File): Bitmap {
+    private fun readPortrait(file: File, target: Int = 1024): Bitmap {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path,bounds)
         val opts = BitmapFactory.Options().apply {
-            inSampleSize = max(1, Integer.highestOneBit(max(bounds.outWidth,bounds.outHeight)/1024))
+            inSampleSize = max(1, Integer.highestOneBit(max(bounds.outWidth,bounds.outHeight)/target))
         }
         val raw = BitmapFactory.decodeFile(file.path,opts) ?: throw CaptureFailure("photo_decode")
         val orientation = ExifInterface(file.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)

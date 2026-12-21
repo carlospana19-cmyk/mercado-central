@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import 'package:mercadocentral_app/core/services/ad_media_upload.dart';
 import 'sphere_guide.dart';
@@ -35,6 +36,7 @@ class _SphereCameraPageState extends State<SphereCameraPage>
   int? replaceIndex;
   bool closureVerified = false;
   bool closureComparisonOpen = false;
+  bool sharingDiagnostic = false;
   bool get needsRepair =>
       replaceIndex != null ||
       (initialCount > 0 &&
@@ -181,6 +183,10 @@ class _SphereCameraPageState extends State<SphereCameraPage>
         return context.tr(
             'No se pudo comprobar el cierre. Tus fotos se conservan; inténtalo otra vez.',
             'Closure could not be checked. Your photos are retained; retry.');
+      case 'sphere_registration':
+        return context.tr('No se pudo alinear visualmente todas las fotos. Comparte los originales para diagnóstico; no se generará una esfera deformada.', 'Not all photos could be visually aligned. Share the originals for diagnosis; no distorted sphere will be generated.');
+      case 'sphere_engine':
+        return context.tr('El motor OpenCV no está disponible en este dispositivo.', 'The OpenCV engine is unavailable on this device.');
       case 'sphere_memory':
         return context.tr(
             'El dispositivo se quedó sin memoria al unir las imágenes.',
@@ -515,8 +521,38 @@ class _SphereCameraPageState extends State<SphereCameraPage>
     });
   }
 
+  Future<void> exportDiagnostic() async {
+    if (busy || frames.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(context.tr('Compartir originales', 'Share originals')),
+        content: Text(context.tr('El ZIP contiene tus fotografías y sus orientaciones. No se envía automáticamente: tú eliges el destinatario.', 'The ZIP contains your photos and their orientations. Nothing is uploaded automatically: you choose the recipient.')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: Text(context.tr('Cancelar', 'Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(dialog, true), child: Text(context.tr('Preparar ZIP', 'Prepare ZIP'))),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted || closed) return;
+    sharingDiagnostic = true;
+    setState(() => busy = true);
+    try {
+      final path = await api.invokeMethod<String>('exportCapture', {'frames': frames, 'lens': lens, 'origin': origin});
+      if (path == null) throw StateError('Missing archive');
+      if (!mounted || closed) return;
+      await SharePlus.instance.share(ShareParams(files: [XFile(path)], text: 'Mercados Central V29 · diagnóstico 360°'));
+    } catch (_) {
+      if (mounted && !closed) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('No se pudo preparar el ZIP.', 'Unable to prepare ZIP.'))));
+    } finally {
+      sharingDiagnostic = false;
+      if (mounted && !closed) setState(() => busy = false);
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (sharingDiagnostic) return;
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
       if (!closed && mounted) {
@@ -604,7 +640,9 @@ class _SphereCameraPageState extends State<SphereCameraPage>
     };
 
     return Scaffold(
-        appBar: AppBar(title: Text(context.tr('Captura 360°', '360° capture'))),
+        appBar: AppBar(title: Text(context.tr('Captura 360°', '360° capture')), actions: [
+          if (frames.isNotEmpty) IconButton(onPressed: busy ? null : exportDiagnostic, icon: const Icon(Icons.file_download_outlined), tooltip: context.tr('Compartir originales', 'Share originals')),
+        ]),
         body: SafeArea(
             child: output != null
                 ? Column(children: [

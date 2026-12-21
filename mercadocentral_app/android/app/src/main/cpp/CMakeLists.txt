@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(mercados_sphere LANGUAGES CXX)
+set(OpenCV_STATIC ON)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs features2d calib3d stitching)
+add_library(mercados_sphere SHARED sphere_cv.cpp)
+target_compile_features(mercados_sphere PRIVATE cxx_std_17)
+target_link_libraries(mercados_sphere PRIVATE ${OpenCV_LIBS})
