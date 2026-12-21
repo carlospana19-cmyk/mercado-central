@@ -87,6 +87,14 @@ class PlanLimits {
   /// Plan de pago = cualquiera con precio (basico, premium, destacado/top).
   static bool isPaid(String plan) => priceFor(plan) > 0;
 
+  static bool canEditInteractive(Map<String, dynamic> ad) {
+    final plan = ad['featured_plan'] ?? ad['selected_plan'] ?? 'free';
+    final until = ad['featured_until'];
+    if (!isPaid(plan.toString())) return false;
+    if (until == null) return true;
+    return DateTime.tryParse(until.toString())?.isAfter(DateTime.now()) ?? false;
+  }
+
   /// Días hasta la eliminación del anuncio (anuncios.fecha_eliminacion):
   /// pago → 30 de plan + 30 gratis; gratis → 30.
   static int diasHastaEliminacionFor(String plan) =>

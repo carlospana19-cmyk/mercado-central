@@ -46,7 +46,7 @@ class _UploadPageState extends State<UploadPage> {
   Future<void> _submitAd() async {
     if (_isPublishing || _media.picking) return;
     // Mismas validaciones obligatorias de la web
-    final isPaidPlan = ['basico', 'premium', 'destacado'].contains(_selectedPlan);
+    final isPaidPlan = PlanLimits.isPaid(_selectedPlan);
     if (isPaidPlan && _tokenData?['id'] == null) {
       return _showError(
         'El pago aún no está habilitado. Aplica un token válido o elige GRATIS.',
@@ -261,7 +261,7 @@ class _UploadPageState extends State<UploadPage> {
                       maxImages: _maxPhotos,
                       onImagesChanged: () => setState(() {}),
                       ),
-                      AdMediaEditor(draft: _media),
+                      AdMediaEditor(draft: _media, enabled: PlanLimits.isPaid(_selectedPlan) && !_isPublishing),
                     ]),
                     isActive: _currentStep >= 2,
                   ),

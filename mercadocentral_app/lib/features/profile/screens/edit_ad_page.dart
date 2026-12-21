@@ -248,7 +248,9 @@ class _EditAdPageState extends State<EditAdPage> {
       final images = [..._currentImages, ...uploaded];
 
       final attrs = {..._extraAttrs, ..._collectAttributes()};
-      await mediaUpload.apply(_media, attrs);
+      if (PlanLimits.canEditInteractive(widget.ad)) {
+        await mediaUpload.apply(_media, attrs);
+      }
       submitted = true;
       await _supabase.from('anuncios').update({
         'titulo': _titleController.text.trim(),
@@ -699,7 +701,7 @@ class _EditAdPageState extends State<EditAdPage> {
                   _section(
                       Icons.photo_library_outlined, 'Imágenes del anuncio'),
                   _photoSection(),
-                  AdMediaEditor(draft: _media),
+                  AdMediaEditor(draft: _media, enabled: PlanLimits.canEditInteractive(widget.ad) && !_saving),
                   const SizedBox(height: 28),
                   SizedBox(
                     height: 52,

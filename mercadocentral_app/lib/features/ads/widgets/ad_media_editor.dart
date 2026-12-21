@@ -10,11 +10,13 @@ import 'package:mercadocentral_app/core/services/ad_media_upload.dart';
 
 import 'ad_immersive_media.dart';
 import 'ad_spin_camera_page.dart';
+import 'tour_editor.dart';
 
 class AdMediaEditor extends StatefulWidget {
-  const AdMediaEditor({super.key, required this.draft});
+  const AdMediaEditor({super.key, required this.draft, required this.enabled});
 
   final AdMediaDraft draft;
+  final bool enabled;
 
   @override
   State<AdMediaEditor> createState() => _AdMediaEditorState();
@@ -30,8 +32,10 @@ class _AdMediaEditorState extends State<AdMediaEditor> {
       await action();
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-          context.tr('No se pudo abrir el archivo.', 'Could not open the file.'),
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(
+          context.tr(
+              'No se pudo abrir el archivo.', 'Could not open the file.'),
         )));
       }
     } finally {
@@ -56,15 +60,19 @@ class _AdMediaEditorState extends State<AdMediaEditor> {
 
   Future<void> _pickFrames() async {
     final files = await ImagePicker().pickMultiImage(
-      imageQuality: 80, maxWidth: 1600, maxHeight: 1600,
+      imageQuality: 80,
+      maxWidth: 1600,
+      maxHeight: 1600,
     );
     if (files.isEmpty || !mounted) return;
     if (files.length < 2 || files.length > AdMediaDraft.maxFrames) {
-      _notice('Selecciona entre 2 y 24 fotos.', 'Select between 2 and 24 photos.');
+      _notice(
+          'Selecciona entre 2 y 24 fotos.', 'Select between 2 and 24 photos.');
       return;
     }
     for (final file in files) {
-      if (!RegExp(r'\.(jpe?g|png|webp)$', caseSensitive: false).hasMatch(file.name) ||
+      if (!RegExp(r'\.(jpe?g|png|webp)$', caseSensitive: false)
+              .hasMatch(file.name) ||
           await file.length() > 5 * 1024 * 1024) {
         _notice('Usa JPG, PNG o WebP de hasta 5 MB por foto.',
             'Use JPG, PNG or WebP up to 5 MB per photo.');
@@ -72,7 +80,23 @@ class _AdMediaEditorState extends State<AdMediaEditor> {
       }
     }
     if (!mounted) return;
-    _replaceFrames(files);
+    final use = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+            builder: (context) => Scaffold(
+                appBar:
+                    AppBar(title: Text(context.tr('Vista previa', 'Preview'))),
+                body: SafeArea(
+                    child: Column(children: [
+                  Expanded(
+                      child: SpinViewer(frames: [
+                    for (final file in files) FileImage(File(file.path))
+                  ])),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: Text(context.tr('Usar vista', 'Use view'))),
+                ])))));
+    if (mounted && use == true) _replaceFrames(files);
   }
 
   void _replaceFrames(List<XFile> files) {
@@ -82,7 +106,8 @@ class _AdMediaEditorState extends State<AdMediaEditor> {
 
   Future<void> _pickModel() async {
     final result = await FilePicker.platform.pickFiles(
-      type: FileType.custom, allowedExtensions: ['glb'],
+      type: FileType.custom,
+      allowedExtensions: ['glb'],
     );
     final path = result?.files.single.path;
     if (path == null || !mounted) return;
@@ -125,14 +150,20 @@ class _AdMediaEditorState extends State<AdMediaEditor> {
                     final frame = order[index];
                     final ImageProvider image;
                     if (draft.frames.isEmpty) {
-                      image = CachedNetworkImageProvider(draft.savedFrames[frame]);
+                      image =
+                          CachedNetworkImageProvider(draft.savedFrames[frame]);
                     } else {
                       image = FileImage(File(draft.frames[frame].path));
                     }
                     return ListTile(
                       key: ValueKey(frame),
-                      leading: Image(image: image, width: 48, height: 48, fit: BoxFit.cover),
-                      title: Text(context.tr('Foto ${index + 1}', 'Photo ${index + 1}')),
+                      leading: Image(
+                          image: image,
+                          width: 48,
+                          height: 48,
+                          fit: BoxFit.cover),
+                      title: Text(context.tr(
+                          'Foto ${index + 1}', 'Photo ${index + 1}')),
                     );
                   },
                 ),
@@ -148,7 +179,8 @@ class _AdMediaEditorState extends State<AdMediaEditor> {
     );
     if (accepted != true || !mounted) return;
     if (draft.frames.isEmpty) {
-      draft.savedFrames = order.map((index) => draft.savedFrames[index]).toList();
+      draft.savedFrames =
+          order.map((index) => draft.savedFrames[index]).toList();
     } else {
       draft.frames = order.map((index) => draft.frames[index]).toList();
     }
@@ -161,87 +193,140 @@ class _AdMediaEditorState extends State<AdMediaEditor> {
     previewAdModel(context, url: url, bytes: bytes);
   }
 
+  Future<void> _tour() async {
+    final result = await Navigator.push<List<TourPoint>>(context,
+        MaterialPageRoute(builder: (_) => TourEditor(initial: draft.tour)));
+    if (mounted && result != null) draft.tour = result;
+  }
+
+  Future<void> _choose({bool quick = false}) async {
+    final action = await showModalBottomSheet<Future<void> Function()>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (sheet) {
+          Widget option(
+                  IconData icon, String title, Future<void> Function() select,
+                  [String? subtitle]) =>
+              ListTile(
+                  leading: Icon(icon),
+                  title: Text(title),
+                  subtitle: subtitle == null ? null : Text(subtitle),
+                  onTap: () => Navigator.pop(sheet, select));
+          return SafeArea(
+              child: SingleChildScrollView(
+                  child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: quick
+                ? [
+                    option(
+                        Icons.photo_camera_outlined,
+                        context.tr('Cámara 360°', '360° camera'),
+                        _captureFrames,
+                        context.tr(
+                            'Rodea un producto para mostrar todos sus lados.',
+                            'Walk around an item to show all sides.')),
+                    option(
+                        Icons.photo_library_outlined,
+                        context.tr('Galería 360°', '360° gallery'),
+                        _pickFrames,
+                        context.tr('Ordena fotos para crear un giro.',
+                            'Arrange photos to create a spin.')),
+                  ]
+                : [
+                    option(
+                        Icons.explore_outlined,
+                        context.tr('Recorrido 360°', '360° tour'),
+                        _tour,
+                        context.tr(
+                            'Explora un lugar por dentro; añade uno o varios puntos.',
+                            'Explore an interior; add one or more points.')),
+                    option(
+                        Icons.threesixty,
+                        context.tr('Giro de producto', 'Product spin'),
+                        () => _choose(quick: true),
+                        context.tr('Muestra un objeto desde el exterior.',
+                            'Show an object from the outside.')),
+                    if (draft.tour.isNotEmpty)
+                      option(Icons.delete_outline,
+                          context.tr('Quitar recorrido', 'Remove tour'),
+                          () async {
+                        draft.tour = [];
+                      }),
+                    if (draft.frames.isNotEmpty ||
+                        draft.savedFrames.isNotEmpty) ...[
+                      option(
+                          Icons.reorder,
+                          context.tr('Ordenar fotos', 'Reorder photos'),
+                          _reorderFrames),
+                      option(Icons.delete_outline,
+                          context.tr('Quitar giro', 'Remove spin'), () async {
+                        draft.frames = [];
+                        draft.savedFrames = [];
+                      }),
+                    ],
+                    ExpansionTile(
+                        title: Text(context.tr('Archivo 3D', '3D file')),
+                        children: [
+                          option(
+                              Icons.view_in_ar,
+                              context.tr('Elegir GLB', 'Choose GLB'),
+                              _pickModel),
+                          if (draft.model != null ||
+                              draft.savedModel != null) ...[
+                            option(
+                                Icons.visibility,
+                                context.tr('Ver 3D', 'Preview 3D'),
+                                _previewModel),
+                            option(
+                                Icons.delete_outline,
+                                context.tr(
+                                    'Quitar modelo 3D', 'Remove 3D model'),
+                                () async {
+                              draft.model = null;
+                              draft.savedModel = null;
+                            }),
+                          ],
+                        ]),
+                  ],
+          )));
+        });
+    if (action != null && mounted && widget.enabled) await action();
+  }
+
   @override
   Widget build(BuildContext context) {
     final platform = Theme.of(context).platform;
-    if (kIsWeb || (platform != TargetPlatform.android && platform != TargetPlatform.iOS)) {
+    if (!widget.enabled ||
+        kIsWeb ||
+        (platform != TargetPlatform.android &&
+            platform != TargetPlatform.iOS)) {
       return const SizedBox.shrink();
     }
-    final frameCount = draft.frames.length + draft.savedFrames.length;
-    final hasModel = draft.model != null || draft.savedModel != null;
-    final busy = draft.picking;
-
+    final spin = draft.frames.length + draft.savedFrames.length >= 2;
+    final tour = draft.tour.isNotEmpty;
+    final hasMedia =
+        spin || tour || draft.model != null || draft.savedModel != null;
     return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(context.tr('Vista 360° y modelo 3D', '360° view and 3D model'),
-              style: Theme.of(context).textTheme.titleMedium),
-          Text(context.tr(
-            'Fotografía el producto desde varios ángulos en orden de giro. Para 3D, elige un archivo .glb.',
-            'Photograph the item from multiple angles in rotation order. For 3D, choose a .glb file.',
-          )),
-          Wrap(
-            spacing: 8,
-            children: [
-              OutlinedButton.icon(
-                onPressed: busy ? null : () => _run(_captureFrames),
-                icon: const Icon(Icons.photo_camera_outlined),
-                label: Text(context.tr('Cámara 360°', '360° camera')),
-              ),
-              OutlinedButton.icon(
-                onPressed: busy ? null : () => _run(_pickFrames),
-                icon: const Icon(Icons.photo_library_outlined),
-                label: Text(context.tr('Galería 360°', '360° gallery')),
-              ),
-              if (frameCount >= 2) ...[
-                TextButton(
-                  onPressed: busy ? null : () => _run(_reorderFrames),
-                  child: Text(context.tr('Ordenar fotos', 'Reorder photos')),
-                ),
-                TextButton(
-                  onPressed: busy ? null : () => _run(_previewFrames),
-                  child: Text(context.tr('Ver 360°', 'Preview 360°')),
-                ),
-                IconButton(
-                  tooltip: context.tr('Quitar vista 360°', 'Remove 360° view'),
-                  onPressed: busy ? null : () => setState(() {
-                    draft.frames = [];
-                    draft.savedFrames = [];
-                  }),
-                  icon: const Icon(Icons.delete_outline),
-                ),
-              ],
-            ],
-          ),
-          Wrap(
-            spacing: 8,
-            children: [
-              OutlinedButton(
-                onPressed: busy ? null : () => _run(_pickModel),
-                child: Text(hasModel
-                    ? context.tr('Cambiar modelo 3D', 'Replace 3D model')
-                    : context.tr('Añadir modelo 3D', 'Add 3D model')),
-              ),
-              if (hasModel) ...[
-                TextButton(
-                  onPressed: busy ? null : () => _run(_previewModel),
-                  child: Text(context.tr('Ver 3D', 'Preview 3D')),
-                ),
-                IconButton(
-                  tooltip: context.tr('Quitar modelo 3D', 'Remove 3D model'),
-                  onPressed: busy ? null : () => setState(() {
-                    draft.model = null;
-                    draft.savedModel = null;
-                  }),
-                  icon: const Icon(Icons.delete_outline),
-                ),
-              ],
-            ],
-          ),
-        ],
-      ),
-    );
+        padding: const EdgeInsets.only(top: 16),
+        child: Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+          OutlinedButton.icon(
+              onPressed: draft.picking ? null : () => _run(_choose),
+              icon: Icon(hasMedia ? Icons.edit_outlined : Icons.add),
+              label: Text(hasMedia
+                  ? context.tr(
+                      'Editar vista interactiva', 'Edit interactive view')
+                  : context.tr(
+                      'Agregar vista interactiva', 'Add interactive view'))),
+          if (spin)
+            TextButton(
+                onPressed: draft.picking ? null : () => _run(_previewFrames),
+                child: Text(context.tr('Ver 360°', 'Preview 360°'))),
+          if (tour)
+            TextButton(
+                onPressed: draft.picking ? null : () => _run(_tour),
+                child: Text(context.tr('Puntos: ${draft.tour.length}',
+                    'Points: ${draft.tour.length}'))),
+        ]));
   }
 }

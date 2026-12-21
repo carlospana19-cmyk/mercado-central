@@ -1,16 +1,22 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mercadocentral_app/core/l10n/app_language.dart';
+import 'package:mercadocentral_app/core/services/ad_media_upload.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+
+import 'tour_viewer.dart';
 
 Uri? _mediaUrl(Object? value) {
   if (value is! String) return null;
   final uri = Uri.tryParse(value.trim());
-  if (uri == null || uri.scheme != 'https' ||
-      uri.host.isEmpty || uri.authority.contains('@')) {
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.host.isEmpty ||
+      uri.authority.contains('@')) {
     return null;
   }
   return uri;
@@ -25,15 +31,18 @@ Future<void> _openViewer(BuildContext context, String title, Widget viewer) =>
     ));
 
 void previewAdSpin(BuildContext context, List<ImageProvider> frames) {
-  _openViewer(context, '360°', _SpinViewer(frames: frames));
+  _openViewer(context, '360°', SpinViewer(frames: frames));
 }
 
 void previewAdModel(BuildContext context, {Uri? url, Uint8List? bytes}) {
-  _openViewer(context, '3D', _ModelViewer(
-    url: url,
-    bytes: bytes,
-    label: context.tr('Modelo 3D interactivo', 'Interactive 3D model'),
-  ));
+  _openViewer(
+      context,
+      '3D',
+      _ModelViewer(
+        url: url,
+        bytes: bytes,
+        label: context.tr('Modelo 3D interactivo', 'Interactive 3D model'),
+      ));
 }
 
 class AdImmersiveMedia extends StatelessWidget {
@@ -43,6 +52,8 @@ class AdImmersiveMedia extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tour = TourPoint.parse(attributes[AdMediaDraft.tourKey]);
+    final title = context.tr('Recorrido 360°', '360° tour');
     final photos = attributes['fotos_360'];
     final frames = photos is List
         ? photos.map(_mediaUrl).whereType<Uri>().toList()
@@ -51,10 +62,11 @@ class AdImmersiveMedia extends StatelessWidget {
     final hasSpin = frames.length >= 2;
     final hasModel = model != null && model.path.toLowerCase().endsWith('.glb');
 
-    if (!hasSpin && !hasModel) return const SizedBox.shrink();
+    if (!hasSpin && !hasModel && tour.isEmpty) return const SizedBox.shrink();
 
     final target = Theme.of(context).platform;
-    if (kIsWeb || (target != TargetPlatform.android && target != TargetPlatform.iOS)) {
+    if (kIsWeb ||
+        (target != TargetPlatform.android && target != TargetPlatform.iOS)) {
       return const SizedBox.shrink();
     }
 
@@ -64,10 +76,18 @@ class AdImmersiveMedia extends StatelessWidget {
         spacing: 8,
         runSpacing: 8,
         children: [
+          if (tour.isNotEmpty)
+            OutlinedButton.icon(
+              onPressed: () =>
+                  _openViewer(context, title, TourViewer(points: tour)),
+              icon: const Icon(Icons.explore_outlined),
+              label: Text(title),
+            ),
           if (hasSpin)
             OutlinedButton.icon(
               onPressed: () => previewAdSpin(context, [
-                for (final frame in frames) CachedNetworkImageProvider(frame.toString()),
+                for (final frame in frames)
+                  CachedNetworkImageProvider(frame.toString()),
               ]),
               icon: const Icon(Icons.threesixty),
               label: const Text('360°'),
@@ -84,17 +104,45 @@ class AdImmersiveMedia extends StatelessWidget {
   }
 }
 
-class _SpinViewer extends StatefulWidget {
-  const _SpinViewer({required this.frames});
+class SpinViewer extends StatefulWidget {
+  const SpinViewer({super.key, required this.frames, this.autoPlay = false});
+
+  final bool autoPlay;
 
   final List<ImageProvider> frames;
 
   @override
-  State<_SpinViewer> createState() => _SpinViewerState();
+  State<SpinViewer> createState() => _SpinViewerState();
 }
 
-class _SpinViewerState extends State<_SpinViewer> {
+class _SpinViewerState extends State<SpinViewer> {
   static const _pixelsPerFrame = 14.0;
+  Timer? _playback;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoPlay) _play();
+  }
+
+  void _play() {
+    _playback = Timer.periodic(const Duration(milliseconds: 170), (_) {
+      _move(1);
+      if (_frame == 0) _pause();
+    });
+  }
+
+  void _pause() {
+    _playback?.cancel();
+    _playback = null;
+  }
+
+  @override
+  void dispose() {
+    _pause();
+    super.dispose();
+  }
+
   double _drag = 0;
   int _frame = 0;
 
@@ -109,7 +157,10 @@ class _SpinViewerState extends State<_SpinViewer> {
         Expanded(
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onHorizontalDragStart: (_) => _drag = 0,
+            onHorizontalDragStart: (_) {
+              setState(_pause);
+              _drag = 0;
+            },
             onHorizontalDragUpdate: (event) {
               _drag += event.delta.dx;
               final steps = (_drag / _pixelsPerFrame).truncate();
@@ -124,7 +175,8 @@ class _SpinViewerState extends State<_SpinViewer> {
                 fit: BoxFit.contain,
                 excludeFromSemantics: true,
                 errorBuilder: (_, error, stackTrace) => Text(
-                  context.tr('No se pudo cargar esta imagen', 'Could not load this image'),
+                  context.tr('No se pudo cargar esta imagen',
+                      'Could not load this image'),
                 ),
               ),
             ),
@@ -136,13 +188,26 @@ class _SpinViewerState extends State<_SpinViewer> {
           children: [
             IconButton(
               tooltip: context.tr('Vista anterior', 'Previous view'),
-              onPressed: () => _move(-1),
+              onPressed: () {
+                _pause();
+                _move(-1);
+              },
               icon: const Icon(Icons.chevron_left),
             ),
             Text('${_frame + 1} / $_count'),
             IconButton(
+              tooltip: _playback == null
+                  ? context.tr('Reproducir giro', 'Play spin')
+                  : context.tr('Pausar giro', 'Pause spin'),
+              onPressed: () => setState(_playback == null ? _play : _pause),
+              icon: Icon(_playback == null ? Icons.play_arrow : Icons.pause),
+            ),
+            IconButton(
               tooltip: context.tr('Vista siguiente', 'Next view'),
-              onPressed: () => _move(1),
+              onPressed: () {
+                _pause();
+                _move(1);
+              },
               icon: const Icon(Icons.chevron_right),
             ),
           ],
@@ -179,7 +244,8 @@ class _ModelViewerState extends State<_ModelViewer> {
   }
 
   Future<void> _load() async {
-    const script = 'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js';
+    const script =
+        'https://cdn.jsdelivr.net/npm/@google/model-viewer@4.0.0/dist/model-viewer.min.js';
     const escape = HtmlEscape(HtmlEscapeMode.attribute);
     final url = escape.convert(widget.url?.toString() ?? '');
     final label = escape.convert(widget.label);
@@ -197,13 +263,18 @@ class _ModelViewerState extends State<_ModelViewer> {
           try {
             final encoded = base64Encode(bytes);
             const chunkSize = 65536;
-            for (var start = 0; start < encoded.length && mounted; start += chunkSize) {
-              final end = start + chunkSize < encoded.length ? start + chunkSize : encoded.length;
+            for (var start = 0;
+                start < encoded.length && mounted;
+                start += chunkSize) {
+              final end = start + chunkSize < encoded.length
+                  ? start + chunkSize
+                  : encoded.length;
               await _controller.runJavaScript(
                 'window.modelChunks.push(${jsonEncode(encoded.substring(start, end))})',
               );
             }
-            if (mounted) await _controller.runJavaScript('window.showLocalModel()');
+            if (mounted)
+              await _controller.runJavaScript('window.showLocalModel()');
           } catch (_) {
             _fail();
           }
@@ -212,7 +283,8 @@ class _ModelViewerState extends State<_ModelViewer> {
           if (error.isForMainFrame == true) _fail();
         },
       ));
-      await _controller.addJavaScriptChannel('ModelStatus', onMessageReceived: (_) => _fail());
+      await _controller.addJavaScriptChannel('ModelStatus',
+          onMessageReceived: (_) => _fail());
       await _controller.loadHtmlString('''
 <!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -249,7 +321,8 @@ import('$script').catch(() => {
   @override
   Widget build(BuildContext context) {
     if (_failed) {
-      return Center(child: Text(context.tr(
+      return Center(
+          child: Text(context.tr(
         'No se pudo cargar el modelo 3D',
         'Could not load the 3D model',
       )));

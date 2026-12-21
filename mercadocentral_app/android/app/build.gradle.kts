@@ -61,6 +61,7 @@ android {
     }
 
     buildTypes {
+        debug { applicationIdSuffix = ".revision.v27" }
         release {
             signingConfig = if (keyPropsFile.exists()) {
                 signingConfigs.getByName("release")

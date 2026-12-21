@@ -40,7 +40,7 @@ class PublishService {
         debugPrint('Error: No hay usuario autenticado');
         return 'No hay usuario autenticado. Inicia sesión e inténtalo otra vez.';
       }
-      if (['basico', 'premium', 'destacado'].contains(selectedPlan) &&
+      if (PlanLimits.isPaid(selectedPlan) &&
           token?['id'] == null) {
         debugPrint('Error: No hay token validado para el plan de pago');
         return 'Falta un token válido para el plan seleccionado.';
@@ -92,18 +92,19 @@ class PublishService {
       final numericAttrs = EsquemaCategorias.clavesNumericas;
       final attrs = <String, dynamic>{};
       (adData['atributos_clave'] as Map? ?? {}).forEach((key, value) {
+        if (AdMediaDraft.mediaKeys.contains(key)) return;
         final text = value.toString();
         attrs[key.toString()] = numericAttrs.contains(key)
             ? (double.tryParse(text.replaceAll(',', '')) ?? 0)
             : text;
       });
 
-      if (media != null) {
+      if (media != null && PlanLimits.isPaid(selectedPlan)) {
         mediaUpload = AdMediaUpload(_supabase, userId);
         await mediaUpload.apply(media, attrs);
       }
 
-      final isPaid = ['basico', 'premium', 'destacado'].contains(selectedPlan);
+      final isPaid = PlanLimits.isPaid(selectedPlan);
       final now = DateTime.now().toUtc();
       final tokenDays = int.tryParse(token?['duracion_dias']?.toString() ?? '');
       final planDays = tokenDays != null && tokenDays > 0

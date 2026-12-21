@@ -1,0 +1,52 @@
+name: Android V27 - revisión aislada
+on:
+  push:
+    branches: [android/v27-cierre-review]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.9
+          channel: stable
+      - name: Preparar
+        working-directory: mercadocentral_app
+        run: flutter pub get
+      - name: Análisis
+        working-directory: mercadocentral_app
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Pruebas Flutter
+        working-directory: mercadocentral_app
+        run: flutter test
+      - name: Comprobar cobertura nativa
+        working-directory: mercadocentral_app
+        run: |
+          if command -v kotlinc >/dev/null 2>&1; then
+            kotlinc android/app/src/main/kotlin/com/example/mercadocentral_app/SphereCoverage.kt test/native/SphereCoverageCheck.kt -include-runtime -d /tmp/coverage-check.jar
+            java -jar /tmp/coverage-check.jar
+          else
+            echo 'Kotlin independiente no disponible en runner; no se ejecutó la prueba nativa.'
+          fi
+      - name: Compilar APK de revisión
+        working-directory: mercadocentral_app
+        run: flutter build apk --debug --target-platform android-arm64 --build-name 1.0.0 --build-number 27
+      - name: Verificar y preparar APK
+        run: |
+          cp mercadocentral_app/build/app/outputs/flutter-apk/app-debug.apk MercadosCentral-revision-visual-v27.apk
+          unzip -tq MercadosCentral-revision-visual-v27.apk
+          sha256sum MercadosCentral-revision-visual-v27.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MercadosCentral-revision-visual-v27
+          path: MercadosCentral-revision-visual-v27.apk
+          if-no-files-found: error
+          retention-days: 7

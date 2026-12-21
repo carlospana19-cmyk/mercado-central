@@ -21,7 +21,7 @@
         </intent>
     </queries>
     <application
-        android:label="Mercados Central"
+        android:label="Mercados Central V27"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
