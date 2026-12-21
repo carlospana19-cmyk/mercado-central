@@ -45,7 +45,12 @@ jobs:
           test -f "$RUNNER_TEMP/OpenCV-android-sdk/sdk/native/staticlibs/arm64-v8a/libopencv_stitching.a"
           test -f "$RUNNER_TEMP/OpenCV-android-sdk/sdk/native/jni/OpenCVConfig.cmake"
           echo "OPENCV_ANDROID_SDK=$RUNNER_TEMP/OpenCV-android-sdk" >> "$GITHUB_ENV"
-          sdkmanager "cmake;3.22.1"
+          ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -x "$ANDROID_SDK/cmake/3.22.1/bin/cmake" ]; then
+            SDKMANAGER="$(find "$ANDROID_SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+            test -n "$SDKMANAGER"
+            "$SDKMANAGER" --sdk_root="$ANDROID_SDK" "cmake;3.22.1"
+          fi
       - name: Prueba nativa OpenCV
         run: |
           sudo apt-get update
