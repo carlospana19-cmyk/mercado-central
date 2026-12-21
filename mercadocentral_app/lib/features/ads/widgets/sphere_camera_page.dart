@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'package:camera/camera.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -37,6 +38,10 @@ class _SphereCameraPageState extends State<SphereCameraPage>
   bool closureVerified = false;
   bool closureComparisonOpen = false;
   bool sharingDiagnostic = false;
+  bool imported = false, compactRetry = false;
+  int weakViews = 0;
+  String stage = 'prepare';
+  List<double>? liveLens;
   bool get needsRepair =>
       replaceIndex != null ||
       (initialCount > 0 &&
@@ -84,7 +89,10 @@ class _SphereCameraPageState extends State<SphereCameraPage>
           phase != 'compose') return;
       final value = args['value'];
       if (value is num && value.isFinite) {
-        setState(() => processingProgress = value.toDouble().clamp(0.0, 1.0));
+        setState(() {
+          processingProgress = value.toDouble().clamp(0.0, 1.0);
+          if (args['stage'] is String) stage = args['stage'] as String;
+        });
       }
     });
     open();
@@ -112,7 +120,8 @@ class _SphereCameraPageState extends State<SphereCameraPage>
       }
       setState(() {
         camera = c;
-        lens = optics;
+        liveLens = optics;
+        if (!imported) lens = optics;
       });
       subscription = events.receiveBroadcastStream().listen((value) {
         if (value is! List ||
@@ -183,8 +192,12 @@ class _SphereCameraPageState extends State<SphereCameraPage>
         return context.tr(
             'No se pudo comprobar el cierre. Tus fotos se conservan; inténtalo otra vez.',
             'Closure could not be checked. Your photos are retained; retry.');
+      case 'sphere_size':
+        return context.tr('La imagen supera el límite de 5 MB. Reintenta en tamaño reducido.', 'The image exceeds 5 MB. Retry at reduced size.');
+      case 'sphere_storage':
+        return context.tr('No se pudo guardar la esfera. Comprueba el espacio disponible.', 'Could not save the sphere. Check free storage.');
       case 'sphere_registration':
-        return context.tr('No se pudo alinear visualmente todas las fotos. Comparte los originales para diagnóstico; no se generará una esfera deformada.', 'Not all photos could be visually aligned. Share the originals for diagnosis; no distorted sphere will be generated.');
+        return context.tr('No se encontraron suficientes coincidencias para alinear la esfera. Guarda el ZIP antes de salir.', 'Too few visual matches to align the sphere. Save the ZIP before leaving.');
       case 'sphere_engine':
         return context.tr('El motor OpenCV no está disponible en este dispositivo.', 'The OpenCV engine is unavailable on this device.');
       case 'sphere_memory':
@@ -207,6 +220,7 @@ class _SphereCameraPageState extends State<SphereCameraPage>
     final session = DateTime.now().microsecondsSinceEpoch.toString();
     setState(() {
       phase = 'compose';
+      stage = 'prepare';
       composeSession = session;
       processingProgress = 0;
       error = null;
@@ -217,6 +231,7 @@ class _SphereCameraPageState extends State<SphereCameraPage>
         'lens': lens,
         'origin': origin,
         'session': session,
+        'compact': compactRetry,
       });
       if (!mounted || closed) {
         final path = result?['path'];
@@ -225,6 +240,7 @@ class _SphereCameraPageState extends State<SphereCameraPage>
       }
       if (result?['status'] == 'complete' && result?['path'] is String) {
         setState(() {
+          weakViews = result?['weakViews'] as int? ?? 0;
           output = XFile(result!['path'] as String);
           coverage = 1;
           missingPixels = 0;
@@ -273,7 +289,13 @@ class _SphereCameraPageState extends State<SphereCameraPage>
                   'Retake only point ${index + 1}. ') +
               diagnostic(e.code);
         } else {
-          error = diagnostic(e.code);
+          final detail = index is String ? index : stage;
+          final nativeCode = RegExp(r'\(CV -?\d+\)').firstMatch(detail)?.group(0);
+          final where = stageLabel(detail.split(' ').first);
+          error = '$where. ${diagnostic(e.code)}${nativeCode == null ? '' : ' $nativeCode'}';
+          if (const ['sphere_memory','sphere_size','compose_processing'].contains(e.code)) {
+            compactRetry = true;
+          }
         }
       });
     } catch (_) {
@@ -510,6 +532,10 @@ class _SphereCameraPageState extends State<SphereCameraPage>
     frames.clear();
     if (output != null) unawaited(discardSpinFile(output!));
     setState(() {
+      if (imported) lens = liveLens;
+      imported = false;
+      compactRetry = false;
+      weakViews = 0;
       targets = [];
       initialCount = 0;
       replaceIndex = null;
@@ -519,6 +545,130 @@ class _SphereCameraPageState extends State<SphereCameraPage>
       output = null;
       error = null;
     });
+  }
+
+  String stageLabel(String stage) {
+    switch (stage) {
+      case 'prepare':
+        return context.tr('Preparando las fotos', 'Preparing photos');
+      case 'decode':
+        return context.tr('Leyendo las imágenes', 'Reading images');
+      case 'features':
+        return context.tr('Buscando detalles', 'Finding details');
+      case 'match':
+        return context.tr('Comparando fotos vecinas', 'Matching adjacent photos');
+      case 'refine':
+        return context.tr('Ajustando la alineación', 'Refining alignment');
+      case 'project':
+        return context.tr('Comprobando techo, piso y paredes', 'Checking ceiling, floor and walls');
+      case 'exposure':
+        return context.tr('Equilibrando la iluminación', 'Balancing exposure');
+      case 'seams':
+        return context.tr('Calculando las uniones', 'Finding seams');
+      case 'blend':
+        return context.tr('Combinando las imágenes', 'Blending images');
+      case 'encode':
+        return context.tr('Guardando la esfera', 'Saving the sphere');
+      case 'complete':
+        return context.tr('Vista lista', 'Preview ready');
+      default:
+        return context.tr('Procesando las fotos', 'Processing photos');
+    }
+  }
+
+  Future<void> importCapture() async {
+    if (busy || frames.isNotEmpty || targets.isNotEmpty) return;
+    sharingDiagnostic = true;
+    setState(() {
+      busy = true;
+      phase = 'import';
+      error = null;
+    });
+    final restored = <Map<String, Object>>[];
+    final tempPaths = <String>[];
+    var keep = false;
+    try {
+      final pick = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: const ['zip'],
+        withData: false,
+      );
+      if (pick == null || !mounted || closed) return;
+      final archive = pick.files.single.path;
+      if (archive == null) throw const FormatException();
+      final data = await api.invokeMapMethod<String, dynamic>(
+          'importCapture', {'path': archive});
+      if (data == null) throw const FormatException();
+      for (final row in (data['frames'] as List).cast<Map>()) {
+        final path = row['path'] as String;
+        tempPaths.add(path);
+        restored.add({'path': path, 'matrix': (row['matrix'] as List).cast<double>().toList()});
+      }
+      if (!mounted || closed) return;
+      final savedLens = (data['lens'] as List).cast<double>().toList();
+      final savedOrigin = data['origin'] as double;
+      final plan = sphereTargets(savedOrigin, savedLens);
+      final count = plan.length;
+      if (restored.length < count) throw const FormatException();
+      for (var i = 0; i < restored.length; i++) {
+        final pose = restored[i]['matrix']! as List<double>;
+        if (i < count) {
+          if (cameraDistance(pose, plan[i]) > .09) throw const FormatException();
+        } else {
+          plan.add(SphereTarget(math.atan2(-pose[2], -pose[5]),
+              math.asin((-pose[8]).clamp(-1.0, 1.0))));
+        }
+      }
+      // The first V29 ZIP format did not store closure. Ask explicitly.
+      if (data['closure'] != true) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            title: Text(context.tr('Recuperar captura', 'Recover capture')),
+            content: Text(context.tr(
+                'Este ZIP contiene ${restored.length} fotos. ¿La captura original mostraba «Cierre verificado»?',
+                'This ZIP contains ${restored.length} photos. Did the original capture show “Closure verified”?')),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialog, false),
+                  child: Text(context.tr('Cancelar', 'Cancel'))),
+              FilledButton(onPressed: () => Navigator.pop(dialog, true),
+                  child: Text(context.tr('Sí, unir fotos', 'Yes, join photos'))),
+            ],
+          ),
+        );
+        if (confirmed != true || !mounted || closed) return;
+      }
+      setState(() {
+        liveLens ??= lens;
+        lens = savedLens;
+        origin = savedOrigin;
+        frames.addAll(restored);
+        targets = plan;
+        initialCount = count;
+        closureVerified = true;
+        imported = true;
+        compactRetry = false;
+        keep = true;
+      });
+      await _compose();
+    } catch (_) {
+      if (mounted && !closed) {
+        setState(() => error = context.tr(
+            'No se pudo abrir la captura. Elige el ZIP original completo de Captura 360°.',
+            'Could not open this capture. Choose the complete original 360° capture ZIP.'));
+      }
+    } finally {
+      if (!keep) {
+        for (final path in tempPaths) {
+          await discardSpinFile(XFile(path));
+        }
+      }
+      sharingDiagnostic = false;
+      if (mounted && !closed) setState(() {
+        busy = false;
+        phase = null;
+      });
+    }
   }
 
   Future<void> exportDiagnostic() async {
@@ -536,23 +686,23 @@ class _SphereCameraPageState extends State<SphereCameraPage>
     );
     if (confirmed != true || !mounted || closed) return;
     sharingDiagnostic = true;
-    setState(() => busy = true);
+    setState(() { busy = true; phase = 'export'; });
     try {
-      final path = await api.invokeMethod<String>('exportCapture', {'frames': frames, 'lens': lens, 'origin': origin});
+      final path = await api.invokeMethod<String>('exportCapture', {'frames': frames, 'lens': lens, 'origin': origin, 'closure': canCompose});
       if (path == null) throw StateError('Missing archive');
       if (!mounted || closed) return;
-      await SharePlus.instance.share(ShareParams(files: [XFile(path)], text: 'Mercados Central V29 · diagnóstico 360°'));
+      await SharePlus.instance.share(ShareParams(files: [XFile(path, mimeType: 'application/zip')]));
     } catch (_) {
       if (mounted && !closed) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.tr('No se pudo preparar el ZIP.', 'Unable to prepare ZIP.'))));
     } finally {
       sharingDiagnostic = false;
-      if (mounted && !closed) setState(() => busy = false);
+      if (mounted && !closed) setState(() { busy = false; phase = null; });
     }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (sharingDiagnostic) return;
+    if (sharingDiagnostic || closureVerified) return;
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
       if (!closed && mounted) {
@@ -641,6 +791,11 @@ class _SphereCameraPageState extends State<SphereCameraPage>
 
     return Scaffold(
         appBar: AppBar(title: Text(context.tr('Captura 360°', '360° capture')), actions: [
+          if (initial) TextButton.icon(
+            onPressed: busy ? null : importCapture,
+            icon: const Icon(Icons.folder_open_outlined),
+            label: Text(context.tr('Abrir ZIP', 'Open ZIP')),
+          ),
           if (frames.isNotEmpty) IconButton(onPressed: busy ? null : exportDiagnostic, icon: const Icon(Icons.file_download_outlined), tooltip: context.tr('Compartir originales', 'Share originals')),
         ]),
         body: SafeArea(
@@ -649,15 +804,17 @@ class _SphereCameraPageState extends State<SphereCameraPage>
                     Expanded(
                         child: TourViewer(
                             points: [TourPoint.local('360°', output!)])),
-                    Text(context.tr(
+                    if (weakViews > 0)
+                      Text(context.tr('En $weakViews fotos hubo pocas coincidencias. Revisa las uniones.', 'Low visual overlap in $weakViews photos. Check seams.'), textAlign: TextAlign.center)
+                    else Text(context.tr(
                         'Revisa techo, piso y uniones antes de usar.',
                         'Check ceiling, floor and seams before using.')),
                     Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       TextButton(
-                          onPressed: reset,
+                          onPressed: busy ? null : confirmReset,
                           child: Text(context.tr('Repetir', 'Retake'))),
                       FilledButton(
-                          onPressed: () {
+                          onPressed: busy ? null : () {
                             final f = output!;
                             output = null;
                             Navigator.pop(context, [f]);
@@ -670,7 +827,23 @@ class _SphereCameraPageState extends State<SphereCameraPage>
                         child: ColoredBox(
                             color: Colors.black,
                             child: Center(
-                                child: failed
+                                child: canCompose
+                                    ? Padding(
+                                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            if (busy) const CircularProgressIndicator(color: Colors.white)
+                                            else const Icon(Icons.photo_library_outlined, color: Colors.white, size: 48),
+                                            const SizedBox(height: 16),
+                                            Text(phase == 'compose' ? stageLabel(stage)
+                                                : phase == 'export' ? context.tr('Preparando ZIP…', 'Preparing ZIP…')
+                                                : context.tr('${frames.length} fotos en esta captura', '${frames.length} photos in this capture'),
+                                                textAlign: TextAlign.center,
+                                                style: const TextStyle(color: Colors.white, fontSize: 17)),
+                                          ],
+                                        ))
+                                    : failed
                                     ? Text(
                                         context.tr(
                                             'Cámara o sensor no compatible.',
@@ -749,6 +922,8 @@ class _SphereCameraPageState extends State<SphereCameraPage>
                                   ? context.tr(
                                       'No cambies de lugar. Mantén el teléfono vertical y apunta al frente.',
                                       'Stay in one place. Keep the phone upright and aim forward.')
+                                  : canCompose && busy
+                                      ? context.tr('Conserva esta pantalla abierta.', 'Keep this screen open.')
                                   : canCompose
                                       ? context.tr(
                                           'Cierre confirmado. Puedes reintentar la unión sin tomar otra foto.',
@@ -814,15 +989,17 @@ class _SphereCameraPageState extends State<SphereCameraPage>
                                 ? context.tr(
                                     'Uniendo imágenes: ${((processingProgress ?? 0) * 100).round()}%',
                                     'Joining images: ${((processingProgress ?? 0) * 100).round()}%')
+                                : phase == 'import' ? context.tr('Abriendo ZIP…', 'Opening ZIP…')
+                                : phase == 'export' ? context.tr('Preparando ZIP…', 'Preparing ZIP…')
                                 : phase == 'closure'
                                     ? context.tr('Comprobando el cierre…',
                                         'Checking closure…')
                                     : context.tr(
                                         'Guardando foto…', 'Saving photo…')),
                           ],
-                          if (!failed)
+                          if ((!failed || canCompose) && !busy)
                             FilledButton(
-                                onPressed: busy || c == null
+                                onPressed: busy || (c == null && !canCompose)
                                     ? null
                                     : targets.isEmpty
                                         ? startReady
@@ -835,6 +1012,8 @@ class _SphereCameraPageState extends State<SphereCameraPage>
                                                 : null,
                                 child: Text(targets.isEmpty
                                     ? context.tr('Fijar inicio', 'Set start')
+                                    : canCompose && compactRetry
+                                        ? context.tr('Reintentar a 2048 px', 'Retry at 2048 px')
                                     : canCompose
                                         ? context.tr(
                                             'Reintentar unión', 'Retry joining')
@@ -847,6 +1026,12 @@ class _SphereCameraPageState extends State<SphereCameraPage>
                                                     'Capture missing area')
                                                 : context.tr('Capturar punto',
                                                     'Capture point'))),
+                          if (canCompose && !busy)
+                            TextButton.icon(
+                              onPressed: exportDiagnostic,
+                              icon: const Icon(Icons.file_download_outlined),
+                              label: Text(context.tr('Guardar ZIP', 'Save ZIP')),
+                            ),
                           if (targets.isNotEmpty && !busy)
                             TextButton(
                                 onPressed: confirmReset,

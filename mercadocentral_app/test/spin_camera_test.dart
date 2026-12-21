@@ -251,6 +251,7 @@ void main() {
             throw PlatformException(code: 'compose_processing');
           }
           if (composeCalls == 3) {
+            expect(call.arguments['compact'], isTrue);
             expect(paths.take(firstPaths.length).toList(), firstPaths);
             throw PlatformException(code: 'photo_decode', details: 2);
           }
@@ -362,6 +363,7 @@ void main() {
         (_) {});
     await tester.pump();
     expect(find.text('Uniendo imágenes: 65%'), findsOneWidget);
+    expect(find.text('Comprobando techo, piso y paredes'), findsOneWidget);
     pending.complete({
       'status': 'missing',
       'coverage': .97,
@@ -378,10 +380,11 @@ void main() {
     await aim(repair);
     await tap('Capturar zona faltante');
     expect(composeCalls, 2);
-    expect(find.text('Reintentar unión'), findsOneWidget);
+    expect(find.text('Reintentar a 2048 px'), findsOneWidget);
+    expect(find.text('Guardar ZIP'), findsOneWidget);
     expect(closureCalls, 2);
     expect(firstPaths.every((p) => File(p).existsSync()), isTrue);
-    await tap('Reintentar unión');
+    await tap('Reintentar a 2048 px');
     expect(composeCalls, 3);
     expect(find.textContaining('Repite solo el punto 3.'), findsOneWidget);
     await aim(plan[2]);

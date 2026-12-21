@@ -60,12 +60,17 @@ struct Fixture {
 };
 }
 int main(int argc,char** argv) {
-    if(argc!=2||sphereUnitChecks()!=0) return 1;
+    if(argc!=3||sphereUnitChecks()!=0) return 1;
+    const int width=std::stoi(argv[2]);
     std::cout << "OpenCV " << CV_VERSION << std::endl;
     try {
         Fixture f(argv[1]);
         if(f.paths.size()!=46) return 2;
         std::string output=f.dir+"/result.jpg";
+        if(width==3072) {
+            // The sky/ceiling may have no descriptors. The rest must still align.
+            cv::imwrite(f.paths[28],cv::Mat(640,360,CV_8UC3,cv::Scalar(153,148,165)));
+        }
         double previous=0;
         std::string stage;
         auto progress=[&](double value,const char* step){
@@ -73,14 +78,17 @@ int main(int argc,char** argv) {
             if(stage!=step)std::cout<<step<<" "<<value<<std::endl;
             previous=value;stage=step;
         };
-        auto code=compose(f.paths,f.poses,f.lensX,f.lensY,f.origin,2048,output,progress);
+        auto code=compose(f.paths,f.poses,f.lensX,f.lensY,f.origin,width,output,progress);
         if(!code.empty()&&code[0]==0&&previous<.96) return 7;
         std::cout<<"46 views incl. poles, compose result";
         for(double x:code) std::cout<<" "<<x;
         std::cout<<std::endl;
         if(code.empty() || code[0]!=0) return 3;
         auto jpg=cv::imread(output);
-        if(jpg.size()!=f.texture.size()||std::filesystem::file_size(output)>5242880) return 4;
+        if(jpg.size()!=cv::Size(width,width/2)||std::filesystem::file_size(output)>5242880) return 4;
+        if(width==3072&&(code.size()<2||code[1]<1))return 8;
+        std::cout<<"JPEG "<<jpg.cols<<"x"<<jpg.rows<<" bytes "<<std::filesystem::file_size(output)<<std::endl;
+        cv::resize(jpg,jpg,f.texture.size(),0,0,cv::INTER_AREA);
         cv::Mat diff;cv::absdiff(f.texture,jpg,diff);
         auto avg=cv::mean(diff);
         auto roi=cv::Rect(0,125,2048,774);
@@ -88,6 +96,20 @@ int main(int argc,char** argv) {
         std::cout<<"mean absolute error BGR="<<avg<<"; nonblack pixels="<<cv::countNonZero(gray)<<std::endl;
         if(cv::countNonZero(gray)!=int(gray.total())||cv::mean(diff(roi))[1]>30)return 5;
         std::cout<<"46-view JPEG pipeline passed."<<std::endl;
+        if(width==2048){
+            std::string bad=f.dir+"/rejected.jpg";
+            auto partial=f.paths;
+            partial.resize(12);
+            auto poses=f.poses;
+            poses.resize(12*9);
+            auto missing=compose(partial,poses,f.lensX,f.lensY,f.origin,width,bad);
+            if(missing.size()!=5||missing[0]!=1||missing[1]>=1||std::filesystem::exists(bad))return 9;
+            cv::imwrite(partial[0],cv::Mat(640,360,CV_8UC3,cv::Scalar::all(170)));
+            std::fill(partial.begin(),partial.end(),partial.front());
+            if(compose(partial,poses,f.lensX,f.lensY,f.origin,width,bad)[0]!=-1||
+               std::filesystem::exists(bad))return 10;
+            std::cout<<"Missing coverage and textureless-scene guards passed."<<std::endl;
+        }
     } catch (const std::exception &e) {
         std::cerr<<"compose exception: "<<e.what()<<std::endl;
         return 6;

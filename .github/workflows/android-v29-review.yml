@@ -1,4 +1,4 @@
-name: Android V29 - revisión aislada
+name: Android V29.1 - revisión aislada
 on:
   push:
     branches: [android/v29-opencv-review]
@@ -13,11 +13,18 @@ jobs:
       - name: Ensamblar una esfera completa desde 46 JPEG sintéticos
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libopencv-dev pkg-config
+          sudo apt-get install -y --no-install-recommends libopencv-dev pkg-config libandroid-json-java
           g++ -std=c++17 -O2 mercadocentral_app/test/native/SphereEndToEnd.cpp $(pkg-config --cflags --libs opencv4) -o /tmp/sphere-cv-check
-          /usr/bin/time -v /tmp/sphere-cv-check "$RUNNER_TEMP/fixture"
+          for width in 2048 3072 4096; do
+            /usr/bin/time -v /tmp/sphere-cv-check "$RUNNER_TEMP/fixture" "$width"
+          done
+      - name: Recuperar y validar ZIP de V29
+        working-directory: mercadocentral_app
+        run: |
+          JSON_JAR=$(dpkg -L libandroid-json-java | grep -E '^/usr/share/java/.*\.jar$' | head -1)
+          kotlinc -cp "$JSON_JAR" android/app/src/main/kotlin/com/example/mercadocentral_app/SphereArchive.kt test/native/SphereArchiveCheck.kt -include-runtime -d /tmp/archive-check.jar
+          java -cp "/tmp/archive-check.jar:$JSON_JAR" com.example.mercadocentral_app.SphereArchiveCheckKt
   android:
-    if: "!startsWith(github.event.head_commit.message, 'test-only:')"
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -65,15 +72,21 @@ jobs:
           fi
       - name: Compilar APK de revisión
         working-directory: mercadocentral_app
-        run: flutter build apk --debug --target-platform android-arm64 --build-name 1.0.0 --build-number 29
+        run: flutter build apk --debug --target-platform android-arm64 --build-name 1.0.1 --build-number 291
       - name: Verificar y preparar APK
         run: |
-          cp mercadocentral_app/build/app/outputs/flutter-apk/app-debug.apk MercadosCentral-revision-visual-v29.apk
-          unzip -tq MercadosCentral-revision-visual-v29.apk
-          sha256sum MercadosCentral-revision-visual-v29.apk
+          cp mercadocentral_app/build/app/outputs/flutter-apk/app-debug.apk MercadosCentral-revision-visual-v29.1.apk
+          unzip -tq MercadosCentral-revision-visual-v29.1.apk
+          APK=MercadosCentral-revision-visual-v29.1.apk
+          SDK=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$SDK" verify --verbose "$APK"
+          "$(dirname "$SDK")/aapt" dump badging "$APK" | grep -E "^package:|^application-label:|^native-code:"
+          unzip -p "$APK" lib/arm64-v8a/libmercados_sphere.so > /tmp/libmercados_sphere.so
+          readelf --dyn-syms -W /tmp/libmercados_sphere.so | grep 'SphereCv_nativeCompose'
+          sha256sum "$APK"
       - uses: actions/upload-artifact@v4
         with:
-          name: MercadosCentral-revision-visual-v29
-          path: MercadosCentral-revision-visual-v29.apk
+          name: MercadosCentral-revision-visual-v29.1
+          path: MercadosCentral-revision-visual-v29.1.apk
           if-no-files-found: error
           retention-days: 7

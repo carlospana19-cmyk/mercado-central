@@ -17,7 +17,7 @@ internal class SphereCapture(
     private val context: Context,
     private val reportProgress: (String, Double, String) -> Unit = { _, _, _ -> }
 ) : MethodChannel.MethodCallHandler {
-    private class CaptureFailure(val code: String, val index: Int? = null) : Exception(code)
+    private class CaptureFailure(val code: String, val index: Any? = null) : Exception(code)
     private fun cachedPhoto(path: String): File {
         val file = File(path).canonicalFile
         if (!file.path.startsWith(context.cacheDir.canonicalPath + File.separator) || !file.isFile)
@@ -38,6 +38,7 @@ internal class SphereCapture(
     }
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         var output: File? = null
+        var stage = "prepare"
         try {
             when (call.method) {
                 "lens" -> {
@@ -88,6 +89,17 @@ internal class SphereCapture(
                     }
                     result.success(best >= .70)
                 }
+                "importCapture" -> {
+                    val archive = cachedPhoto(requireNotNull(call.argument<String>("path")))
+                    val imported = SphereArchive.restore(archive,context.cacheDir) { file ->
+                        val b = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeFile(file.path,b)
+                        require(b.outMimeType == "image/jpeg" && b.outWidth in 160..8192 &&
+                            b.outHeight in 160..8192 && b.outWidth.toLong()*b.outHeight<=40000000)
+                        checkPhoto(file)
+                    }
+                    result.success(imported)
+                }
                 "exportCapture" -> {
                     val frames = requireNotNull(call.argument<List<Map<String,Any>>>("frames"))
                     require(frames.size in 1..120)
@@ -97,6 +109,7 @@ internal class SphereCapture(
                     try {
                         val metadata = org.json.JSONObject()
                         metadata.put("version",29)
+                        metadata.put("closure",call.argument<Boolean>("closure")==true)
                         metadata.put("lens",org.json.JSONArray(lens))
                         metadata.put("origin",origin)
                         val list=org.json.JSONArray()
@@ -123,7 +136,15 @@ internal class SphereCapture(
                     val lens = requireNotNull(call.argument<List<Double>>("lens"))
                     require(frames.size in 6..120 && lens.size == 2 && lens.all { it.isFinite() && it in .2..4.0 })
                     val session = requireNotNull(call.argument<String>("session"))
-                    fun progress(value: Double, stage: String) = reportProgress(session, value, stage)
+                    var lastReported = -1
+                    fun progress(value: Double, label: String) {
+                        val percent=(value*100).toInt()
+                        if (label != stage || percent != lastReported) {
+                            stage=label
+                            lastReported=percent
+                            reportProgress(session,value,label)
+                        }
+                    }
                     progress(0.0, "prepare")
                     val origin = requireNotNull(call.argument<Double>("origin"))
                     val matrix = FloatArray(frames.size * 9)
@@ -151,15 +172,22 @@ internal class SphereCapture(
                         val destination=File.createTempFile("sphere-", ".jpg", context.cacheDir)
                         output=destination
                         val memory=(context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).memoryClass
-                        val width=if(memory>=256)4096 else 3072
-                        progress(.25,"register")
-                        val native=SphereCv.nativeCompose(normalized.map { it.absolutePath }.toTypedArray(),
-                            matrix,lens[0],lens[1],origin,width,destination.absolutePath)
+                        val normalWidth=when {
+                            memory>=512 && frames.size<=60 -> 4096
+                            memory>=256 && frames.size<=80 -> 3072
+                            else -> 2048
+                        }
+                        val width=if(call.argument<Boolean>("compact")==true) 2048 else normalWidth
+                        val paths=normalized.map { it.absolutePath }.toTypedArray()
+                        val callback=SphereProgress { value,label -> progress(value,label) }
+                        val native=SphereCv.nativeCompose(paths,matrix,lens[0],lens[1],origin,
+                            width,destination.absolutePath,callback)
                         when(native.firstOrNull()?.toInt()) {
                             0 -> {
                                 check(destination.length() in 1..5242880L)
                                 progress(1.0,"complete")
-                                result.success(mapOf("status" to "complete","path" to destination.absolutePath))
+                                result.success(mapOf("status" to "complete","path" to destination.absolutePath,
+                                    "weakViews" to (native.getOrNull(1)?.toInt() ?: 0),"width" to width))
                             }
                             1 -> {
                                 destination.delete()
@@ -167,9 +195,13 @@ internal class SphereCapture(
                                 result.success(mapOf("status" to "missing","coverage" to native[1],
                                     "yaw" to native[2],"pitch" to native[3],"missingPixels" to native[4].toInt()))
                             }
-                            -1 -> throw CaptureFailure("sphere_registration")
-                            -3 -> throw CaptureFailure("sphere_memory")
-                            else -> throw CaptureFailure("compose_processing")
+                            -1 -> throw CaptureFailure("sphere_registration",stage)
+                            -3 -> throw CaptureFailure("sphere_memory",stage)
+                            -4 -> throw CaptureFailure("photo_decode",native.getOrNull(1)?.toInt())
+                            -5 -> throw CaptureFailure("sphere_size",stage)
+                            -6 -> throw CaptureFailure("sphere_storage",stage)
+                            else -> throw CaptureFailure("compose_processing",
+                                stage + (native.getOrNull(1)?.let { " (CV ${it.toInt()})" } ?: ""))
                         }
                     } finally { normalized.forEach { it.delete() } }
 
@@ -184,16 +216,17 @@ internal class SphereCapture(
             result.error("sphere_engine", "OpenCV native library unavailable", null)
         } catch (e: OutOfMemoryError) {
             output?.delete()
-            result.error("sphere_memory", "Not enough memory to compose the panorama", null)
+            result.error("sphere_memory", "Not enough memory to compose the panorama", stage)
         } catch (e: Exception) {
             output?.delete()
             val code = when (call.method) {
                 "verifyClosure" -> "closure_processing"
-                "compose" -> "compose_processing"
+                "compose" -> if(e is java.io.IOException) "sphere_storage" else "compose_processing"
+                "importCapture" -> "archive_invalid"
                 "inspectPhoto" -> "photo_decode"
                 else -> "sphere_capture"
             }
-            result.error(code, code, null)
+            result.error(code, code, if(call.method=="compose") stage else null)
         }
     }
 
