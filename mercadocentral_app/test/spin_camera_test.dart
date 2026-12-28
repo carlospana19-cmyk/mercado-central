@@ -391,7 +391,8 @@ void main() {
     await tester.tap(find.byTooltip('Siguiente'));
     await tester.pump();
     expect(find.text('Foto 2 de ${plan.length + 1}'), findsOneWidget);
-    await tester.pageBack();
+    // The app uses Spanish localization; avoid the English tooltip used by pageBack().
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('Reintentar a 2048 px'), findsOneWidget);
     expect(closureCalls, 2);
