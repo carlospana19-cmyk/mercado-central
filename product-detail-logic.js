@@ -1,4 +1,7 @@
-import {COLUMNAS_DETALLE, galleryMarkup} from './detail-public.js';
+import {initImmersive} from './immersive-viewer.js';
+import {MEDIA_KEYS} from './immersive-data.js';
+import {initReportAd} from './report-ad.js';
+import {COLUMNAS_DETALLE, galleryMarkup, publicGallery} from './detail-public.js';
 import { supabase } from './supabase-client.js';
 import { ReviewModal, hasUserReviewedSeller, getSellerReviews, getSellerReviewStats, generateReviewStatsHTML, generateReviewHTML } from './reviews-logic.js';
 import { initDetailChatForm } from './chat-logic.js';
@@ -145,7 +148,7 @@ function displayAllAttributesComprehensive(ad) {
     // Excluir keys de control interno y valores vacíos (si no aplica, no se muestra la fila)
     const excludePatterns = ['step', 'categoria', 'subcategoria', 'provincia', 'distrito', 'attr-'];
     const validEntries = Object.entries(atributos || {}).filter(([key, val]) => {
-        const isValidKey = !excludePatterns.some(pattern => key.includes(pattern) || key.startsWith(pattern));
+        const isValidKey = !MEDIA_KEYS.includes(key) && !excludePatterns.some(pattern => key.includes(pattern) || key.startsWith(pattern));
         const isValidValue = val !== undefined && val !== null && String(val).trim() !== '' && String(val) !== 'N/A' && String(val) !== '{}';
         return isValidKey && isValidValue;
     });
@@ -273,20 +276,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         let galleryImages = seeded ? seed.images : [];
         if (!seeded) {
         
-        // PRIORIDAD 1: url_galeria (array de strings - fuente principal)
-        if (ad.url_galeria) {
-        if (Array.isArray(ad.url_galeria) && ad.url_galeria.length > 0) {
-                galleryImages = ad.url_galeria.map(url => convertToFullUrl(url));
-            } else if (typeof ad.url_galeria === 'string' && ad.url_galeria.trim() !== '') {
-                galleryImages = [convertToFullUrl(ad.url_galeria)];
-            }
-            console.log('🟢 [Detail] Usando url_galeria:', galleryImages.length);
-        }
-        // PRIORIDAD 2: url_portada
-        else if (ad.url_portada && ad.url_portada.trim() !== '') {
-            galleryImages = [convertToFullUrl(ad.url_portada)];
-            console.log('🟢 [Detail] Usando url_portada');
-        }
+        galleryImages = publicGallery(ad, supabase.supabaseUrl);
         // ULTIMO RESORT: placeholder
         if (galleryImages.length === 0) {
             galleryImages = ['img/placeholder.jpg'];
@@ -642,6 +632,9 @@ async function displayProductDetails(ad, openChat = false, galleryImages = []) {
             </div>
         `;
     }
+
+    initImmersive(galleryWrapperEl, ad.atributos_clave);
+    initReportAd(ad);
 
     // 🎬 Video del anuncio (plan destacado): YouTube/Vimeo embebido bajo la galería
     const videoEmbedUrl = getVideoEmbedUrl(ad.url_video);

@@ -1,3 +1,4 @@
+import {preserveImmersive} from './immersive-data.js';
 // editar-anuncio-logic.js - VERSIÓN FINAL CON CAMPOS DE VEHÍCULO
 
 import { supabase } from './supabase-client.js';
@@ -25,6 +26,7 @@ export function initializeEditPage(ownerId) {
 let currentImages = []; 
 let newFiles = [];  
 let currentCoverUrl = '';
+let currentImmersiveSource = {};
 let currentAdPlan = ''; // plan del anuncio cargado (el video solo aplica a 'destacado')
 
 
@@ -1438,6 +1440,7 @@ function showBusinessFields() {
         currentCoverUrl = ad.url_portada || '';
 
         // 🎬 Video (solo plan destacado): mostrar el campo y rellenarlo con el video actual
+        currentImmersiveSource = ad.atributos_clave;
         currentAdPlan = String(ad.featured_plan || ad.selected_plan || '').toLowerCase().trim();
         const videoBlockEl = document.getElementById('video-block');
         const videoInputEl = document.getElementById('video-url');
@@ -1768,7 +1771,7 @@ if (ad.url_galeria && Array.isArray(ad.url_galeria) && ad.url_galeria.length > 0
         };
 
         // Build atributos_clave from dynamic fields
-        const attrs = buildUnifiedAttributesJSON(formData, selectedMainCategory, selectedSubcategory);
+        const attrs = preserveImmersive(currentImmersiveSource, buildUnifiedAttributesJSON(formData, selectedMainCategory, selectedSubcategory));
         if (attrs && Object.keys(attrs).length > 0) {
             updateData.atributos_clave = JSON.stringify(attrs);
         }
