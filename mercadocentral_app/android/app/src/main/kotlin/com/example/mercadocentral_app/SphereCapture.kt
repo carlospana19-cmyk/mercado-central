@@ -149,6 +149,7 @@ internal class SphereCapture(
                     val origin = requireNotNull(call.argument<Double>("origin"))
                     val matrix = FloatArray(frames.size * 9)
                     val normalized = ArrayList<File>()
+                    val inputs = ArrayList<File>()
                     try {
                         for ((index, frame) in frames.withIndex()) {
                             val file = try {
@@ -159,14 +160,26 @@ internal class SphereCapture(
                             val pose=(frame["matrix"] as List<*>).map { (it as Number).toFloat() }
                             if(pose.size!=9 || pose.any { !it.isFinite() }) throw CaptureFailure("photo_pose",index)
                             pose.forEachIndexed { j,v -> matrix[index*9+j]=v }
-                            val photo=try { readPortrait(file,1600) } catch(e: Exception) {
-                                throw CaptureFailure("photo_decode",index)
+                            // Preserve the camera JPEG when already upright and reasonably sized.
+                            // Re-encoding at JPEG quality 96 can destroy useful fine texture.
+                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            BitmapFactory.decodeFile(file.path,bounds)
+                            val orientation = ExifInterface(file.path).getAttributeInt(ExifInterface.TAG_ORIENTATION,1)
+                            if (bounds.outMimeType == "image/jpeg" &&
+                                orientation in 0..1 &&
+                                max(bounds.outWidth,bounds.outHeight)<=1600) {
+                                inputs.add(file)
+                            } else {
+                                val photo=try { readPortrait(file,1600) } catch(e: Exception) {
+                                    throw CaptureFailure("photo_decode",index)
+                                }
+                                try {
+                                    val temp=File.createTempFile("sphere-cv-", ".png",context.cacheDir)
+                                    normalized.add(temp)
+                                    temp.outputStream().use { check(photo.compress(Bitmap.CompressFormat.PNG,100,it)) }
+                                    inputs.add(temp)
+                                } finally { photo.recycle() }
                             }
-                            try {
-                                val temp=File.createTempFile("sphere-cv-", ".jpg",context.cacheDir)
-                                normalized.add(temp)
-                                temp.outputStream().use { check(photo.compress(Bitmap.CompressFormat.JPEG,96,it)) }
-                            } finally { photo.recycle() }
                             progress(.20*(index+1)/frames.size,"prepare")
                         }
                         val destination=File.createTempFile("sphere-", ".jpg", context.cacheDir)
@@ -178,7 +191,7 @@ internal class SphereCapture(
                             else -> 2048
                         }
                         val width=if(call.argument<Boolean>("compact")==true) 2048 else normalWidth
-                        val paths=normalized.map { it.absolutePath }.toTypedArray()
+                        val paths=inputs.map { it.absolutePath }.toTypedArray()
                         val callback=SphereProgress { value,label -> progress(value,label) }
                         val native=SphereCv.nativeCompose(paths,matrix,lens[0],lens[1],origin,
                             width,destination.absolutePath,callback)

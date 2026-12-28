@@ -114,7 +114,10 @@ static bool refine(const std::vector<Tie>& ties,std::vector<cv::Matx33d>& rot,
         if(cv::norm(e)<.019){support[t.a]++;support[t.b]++;accepted++;}
     }
     unsupported=int(std::count_if(support.begin(),support.end(),[](int k){return k<5;}));
-    return unsupported<=n/3 && accepted>=int(ties.size()/3);
+    // Weak regions can still be projected as an explicitly labeled draft;
+    // the UI prevents use when more than one sixth of the views are weak.
+    // Preserve the rotation, correspondence and true-coverage checks.
+    return unsupported<=n/2 && accepted>=std::max(n*2,int(ties.size()/3));
 }
 static bool alignViews(const std::vector<cv::Mat>& images,const std::vector<cv::Matx33f>& sensors,
                        double lensX,double lensY,std::vector<Camera>& cameras,
