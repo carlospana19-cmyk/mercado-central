@@ -1,3 +1,4 @@
+import {mountImmersiveEditor,paidPlan,validateDraft,attachPublishedMedia} from './immersive-editor.js';
 import { supabase } from './supabase-client.js';
 import { CONTACTO_VENTAS } from './AppConfig.js';
 // Las funciones de token se acceden via window (expuestas por publish-logic.js)
@@ -18,6 +19,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const districtSelect = document.getElementById('district-step4');
     const coverImageInput = document.getElementById('cover-image-input');
     const galleryInput = document.getElementById('gallery-images-input');
+    const currentPlan = () => sessionStorage.getItem('selectedPlan') ||
+        document.querySelector('input[name="plan"]:checked')?.value || 'free';
+    const mediaEditor = mountImmersiveEditor(document.getElementById('immersive-editor'), {
+        enabled:()=>paidPlan(currentPlan()) && !!window.pendingTokenData?.codigo, allowDiscard:true
+    });
+    window.addEventListener('mc-plan-change',()=>mediaEditor.refresh());
+    form.addEventListener('change',e=>{if(e.target.name==='plan')mediaEditor.refresh();});
+
 
     // ⭐ VISIBILIDAD CAMPOS DINÁMICOS (mejorada)
     if (categorySelect) {
@@ -65,6 +74,17 @@ document.addEventListener('DOMContentLoaded', () => {
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const formButton = form.querySelector('button[type="submit"]');
+        if(formButton.disabled || mediaEditor.busy)return;
+        const hasMedia=()=>mediaEditor.draft.tour.length||mediaEditor.draft.spin.length||mediaEditor.draft.model;
+        try {
+            if(mediaEditor.draft.dirty) {
+                validateDraft(mediaEditor.draft);
+                if(hasMedia() && (!paidPlan(currentPlan())||!window.pendingTokenData?.codigo))
+                    throw Error('Activa un plan de pago o descarta el contenido interactivo antes de publicar.');
+            }
+        } catch(error) {alert(error.message);return;}
+        mediaEditor.lock(true);
+        let publishedId=null;
         formButton.disabled = true;
         formButton.textContent = 'Publicando...';
 
@@ -104,6 +124,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 alert("Por favor, sube al menos una imagen (portada o galería).");
                 formButton.disabled = false;
                 formButton.textContent = 'Publicar Anuncio';
+                mediaEditor.lock(false);
                 return;
             }
 
@@ -250,6 +271,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const { data: newAd, error } = await supabase.from('anuncios').insert([adData]).select('id').single();
             if (error) throw error;
 
+            publishedId=newAd.id;
+            let tokenConfirmed=false;
             console.log('✅ Anuncio publicado ID:', newAd.id);
 
             // El token se canjea sobre el anuncio YA CREADO. La RPC valida, consume
@@ -269,7 +292,23 @@ document.addEventListener('DOMContentLoaded', () => {
                         '. Escríbenos y lo activamos manualmente.'
                     );
                 } else {
+                    tokenConfirmed=true;
                     console.log('token canjeado:', canje.plan, canje.featured_hasta);
+                }
+            }
+            // Attach media only after the existing token RPC confirms a paid plan.
+            if(mediaEditor.draft.dirty && hasMedia()) {
+                try {
+                    if(!tokenConfirmed)throw Error('No se confirmó el plan.');
+                    await attachPublishedMedia(supabase,newAd.id,user.id,mediaEditor.draft);
+                } catch(error) {
+                    window.pendingTokenData=null;
+                    sessionStorage.removeItem('tokenApplied');
+                    sessionStorage.removeItem('tokenPlanId');
+                    sessionStorage.removeItem('selectedPlan');
+                    alert('El anuncio ya está publicado, pero no se guardaron los medios interactivos. Puedes agregarlos al editarlo.');
+                    window.location.href='editar-anuncio.html?id='+encodeURIComponent(newAd.id);
+                    return;
                 }
             }
             window.pendingTokenData = null;
@@ -315,6 +354,12 @@ document.addEventListener('DOMContentLoaded', () => {
             window.location.href = urlDetalleAnuncio;
 
         } catch (error) {
+            if(publishedId!==null) {
+                alert('Tu anuncio ya fue publicado. Revisa su plan y contenido en el editor.');
+                window.location.href='editar-anuncio.html?id='+encodeURIComponent(publishedId);
+                return;
+            }
+            mediaEditor.lock(false);
             // DEPURACIÓN COMPLETA
             console.log("❌ DETALLE DEL ERROR:", JSON.stringify(error, null, 2));
             console.dir(error);

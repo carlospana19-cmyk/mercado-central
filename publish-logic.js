@@ -27,6 +27,7 @@ let validatedToken = null; // Almacena el token validado exitosamente
  */
 function updatePlanRestrictions(plan) {
     console.log('Actualizando restricciones para plan:', plan);
+    window.dispatchEvent(new Event('mc-plan-change'));
     
     // =========================================================
     // NUEVO: LIMPIEZA TOTAL DE IMÁGENES AL CAMBIAR DE PLAN
@@ -155,6 +156,7 @@ window.markTokenAsUsed = markTokenAsUsed;
 // =====================================================
 function setPendingTokenData(data) {
     window.pendingTokenData = data;
+    window.dispatchEvent(new Event('mc-plan-change'));
     console.log('pendingTokenData actualizado en window:', window.pendingTokenData);
 }
 window.setPendingTokenData = setPendingTokenData;

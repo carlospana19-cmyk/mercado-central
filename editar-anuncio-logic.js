@@ -1,3 +1,4 @@
+import {mountImmersiveEditor,canEditInteractive,validateDraft,createUpload,readOwnedAd,constrainPlan,sameSavedMedia} from './immersive-editor.js';
 import {preserveImmersive} from './immersive-data.js';
 // editar-anuncio-logic.js - VERSIÓN FINAL CON CAMPOS DE VEHÍCULO
 
@@ -27,6 +28,8 @@ let currentImages = [];
 let newFiles = [];  
 let currentCoverUrl = '';
 let currentImmersiveSource = {};
+let mediaEditor = null;
+let interactiveAd = null;
 let currentAdPlan = ''; // plan del anuncio cargado (el video solo aplica a 'destacado')
 
 
@@ -1441,6 +1444,8 @@ function showBusinessFields() {
 
         // 🎬 Video (solo plan destacado): mostrar el campo y rellenarlo con el video actual
         currentImmersiveSource = ad.atributos_clave;
+        interactiveAd=ad;
+        mediaEditor=mountImmersiveEditor(document.getElementById('immersive-editor'),{raw:currentImmersiveSource,enabled:()=>canEditInteractive(interactiveAd)});
         currentAdPlan = String(ad.featured_plan || ad.selected_plan || '').toLowerCase().trim();
         const videoBlockEl = document.getElementById('video-block');
         const videoInputEl = document.getElementById('video-url');
@@ -1722,6 +1727,11 @@ if (ad.url_galeria && Array.isArray(ad.url_galeria) && ad.url_galeria.length > 0
     // --- FUNCIÓN PARA GUARDAR CAMBIOS DEL ANUNCIO (CON GALERÍA) ---
     async function saveEditedAd() {
         const saveButton = document.getElementById('btn-save-edit');
+        if(saveButton?.disabled || mediaEditor?.busy)return;
+        if(mediaEditor?.draft.dirty) {
+            try {validateDraft(mediaEditor.draft);if(!canEditInteractive(interactiveAd))throw Error('El plan de pago ya no está vigente.');}
+            catch(error){alert(error.message);return;}
+        }
         if (saveButton) {
             saveButton.disabled = true;
             saveButton.textContent = 'Guardando...';
@@ -1771,10 +1781,7 @@ if (ad.url_galeria && Array.isArray(ad.url_galeria) && ad.url_galeria.length > 0
         };
 
         // Build atributos_clave from dynamic fields
-        const attrs = preserveImmersive(currentImmersiveSource, buildUnifiedAttributesJSON(formData, selectedMainCategory, selectedSubcategory));
-        if (attrs && Object.keys(attrs).length > 0) {
-            updateData.atributos_clave = JSON.stringify(attrs);
-        }
+        const ordinaryAttrs = buildUnifiedAttributesJSON(formData, selectedMainCategory, selectedSubcategory);
 
         // === NUEVA LÓGICA DE GALERÍA ===
         let uploadedUrls = [];
@@ -1870,22 +1877,33 @@ if (ad.url_galeria && Array.isArray(ad.url_galeria) && ad.url_galeria.length > 0
         // Debug log
         console.log('DATOS A ENVIAR:', updateData);
 
-        // === UPDATE SUPABASE ===
-        const { data: updatedAd, error: updateError } = await supabase
-            .from('anuncios')
-            .update(updateData)
-            .eq('id', adIdNum)
-            .eq('user_id', user.id)
-            .select('id')
-            .maybeSingle();
-
-        if (updateError || !updatedAd) {
-            console.error('Error update:', updateError);
-            alert('Error guardando cambios.');
-            if (saveButton) {
-                saveButton.disabled = false;
-                saveButton.textContent = 'Guardar cambios';
+        // Recheck owner, plan and Android media immediately before uploading.
+        let mediaUpload=null, submitted=false;
+        try {
+            const fresh=await readOwnedAd(supabase,adIdNum,user.id);
+            let attrs=preserveImmersive(fresh.atributos_clave,ordinaryAttrs);
+            const changed=!!mediaEditor?.draft.dirty;
+            if(changed) {
+                if(!canEditInteractive(fresh))throw Error('El plan de pago ya no está vigente.');
+                if(!sameSavedMedia(currentImmersiveSource,fresh.atributos_clave))
+                    throw Error('Los medios cambiaron desde otro dispositivo. Recarga el anuncio antes de editar.');
+                mediaUpload=createUpload(supabase,user.id);
+                attrs=await mediaUpload.apply(mediaEditor.draft,attrs);
+                if(!canEditInteractive(fresh))throw Error('El plan venció antes de guardar.');
             }
+            updateData.atributos_clave=JSON.stringify(attrs);
+            let query=supabase.from('anuncios').update(updateData).eq('id', adIdNum).eq('user_id', user.id);
+            if(changed)query=constrainPlan(query,fresh);
+            submitted=true;
+            const {data:updatedAd,error:updateError}=await query.select('id').maybeSingle();
+            if (updateError || !updatedAd) {
+                if(mediaUpload && (!updateError||updateError.code))await mediaUpload.rollback();
+                throw Error('Error guardando cambios. Comprueba que el plan sigue vigente.');
+            }
+        } catch(error) {
+            if(mediaUpload&&!submitted)await mediaUpload.rollback();
+            alert(error.message||'Error guardando cambios.');
+            if(saveButton){saveButton.disabled=false;saveButton.textContent='Guardar cambios';}
             return;
         }
 
@@ -2040,7 +2058,10 @@ if (ad.url_galeria && Array.isArray(ad.url_galeria) && ad.url_galeria.length > 0
     if (saveBtn) {
         saveBtn.addEventListener('click', async (e) => {
             e.preventDefault();
-            await saveEditedAd();
+            if(saveBtn.disabled || mediaEditor?.busy)return;
+            mediaEditor?.lock(true);
+            try {await saveEditedAd();} catch(error) {alert(error.message||'Error guardando cambios.');}
+            finally {mediaEditor?.lock(false);saveBtn.disabled=false;saveBtn.textContent='Guardar cambios';}
         });
     }
 

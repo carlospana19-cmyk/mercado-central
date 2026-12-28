@@ -417,3 +417,15 @@ main.container.publish-wizard{width:100%!important}
   .location-block{padding:16px!important}
   .location-map{height:300px}
 }
+
+/* Android-compatible web media editor; independent of ordinary gallery. */
+.mc-media-editor{margin:1rem 0;padding:1rem;border:1px solid #ddd;border-radius:12px;background:#fff}
+.mc-media-editor h3,.mc-media-editor h4{margin:0 0 .6rem;color:#242424}
+.mc-media-note,.mc-media-status{font-size:.9rem;color:#555;margin:.4rem 0}
+.mc-media-section{border-top:1px solid #e5e5e5;padding:.8rem 0}
+.mc-media-btn{font:inherit;font-size:.85rem;background:#fff;color:#874a25;border:1px solid #a56e48;border-radius:7px;padding:.5rem .65rem;margin:.15rem;cursor:pointer}
+.mc-media-btn:disabled{opacity:.45;cursor:not-allowed}
+.mc-media-row{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-top:.5rem}
+.mc-media-row img{width:64px;height:48px;object-fit:cover;border-radius:5px;background:#eee}
+.mc-media-row input{flex:1;min-width:100px;max-width:260px;padding:.4rem;border:1px solid #ccc;border-radius:5px}
+.mc-media-fields input[hidden]{display:none!important}
