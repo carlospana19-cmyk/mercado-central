@@ -1,4 +1,4 @@
-name: Android V29.1 - revisión aislada
+name: Android V29.2 - revisión aislada
 on:
   push:
     branches: [android/v29-opencv-review]
@@ -72,12 +72,12 @@ jobs:
           fi
       - name: Compilar APK de revisión
         working-directory: mercadocentral_app
-        run: flutter build apk --debug --target-platform android-arm64 --build-name 1.0.1 --build-number 291
+        run: flutter build apk --debug --target-platform android-arm64 --build-name 1.0.2 --build-number 292
       - name: Verificar y preparar APK
         run: |
-          cp mercadocentral_app/build/app/outputs/flutter-apk/app-debug.apk MercadosCentral-revision-visual-v29.1.apk
-          unzip -tq MercadosCentral-revision-visual-v29.1.apk
-          APK=MercadosCentral-revision-visual-v29.1.apk
+          cp mercadocentral_app/build/app/outputs/flutter-apk/app-debug.apk MercadosCentral-revision-visual-v29.2.apk
+          unzip -tq MercadosCentral-revision-visual-v29.2.apk
+          APK=MercadosCentral-revision-visual-v29.2.apk
           SDK=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           "$SDK" verify --verbose "$APK"
           "$(dirname "$SDK")/aapt" dump badging "$APK" | grep -E "^package:|^application-label:|^native-code:"
@@ -86,7 +86,7 @@ jobs:
           sha256sum "$APK"
       - uses: actions/upload-artifact@v4
         with:
-          name: MercadosCentral-revision-visual-v29.1
-          path: MercadosCentral-revision-visual-v29.1.apk
+          name: MercadosCentral-revision-visual-v29.2
+          path: MercadosCentral-revision-visual-v29.2.apk
           if-no-files-found: error
           retention-days: 7

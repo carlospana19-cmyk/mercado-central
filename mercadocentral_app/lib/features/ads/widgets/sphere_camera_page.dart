@@ -742,9 +742,18 @@ class _SphereCameraPageState extends State<SphereCameraPage>
         (-y / z / (lens![1] / 2)).clamp(-1.0, 1.0));
   }
 
+  Future<void> viewOriginals() async {
+    if (frames.isEmpty || busy) return;
+    final paths = frames.map((f) => f['path']! as String).toList();
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (_) => _SphereOriginalsPage(paths: paths),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = camera;
+    final provisional = weakViews > frames.length ~/ 6;
     final t = target;
     final m = marker;
     final initial = targets.isEmpty;
@@ -796,6 +805,10 @@ class _SphereCameraPageState extends State<SphereCameraPage>
             icon: const Icon(Icons.folder_open_outlined),
             label: Text(context.tr('Abrir ZIP', 'Open ZIP')),
           ),
+          if (frames.isNotEmpty && closureVerified)
+            IconButton(onPressed: busy ? null : viewOriginals,
+                icon: const Icon(Icons.photo_library_outlined),
+                tooltip: context.tr('Ver fotos', 'View photos')),
           if (frames.isNotEmpty) IconButton(onPressed: busy ? null : exportDiagnostic, icon: const Icon(Icons.file_download_outlined), tooltip: context.tr('Compartir originales', 'Share originals')),
         ]),
         body: SafeArea(
@@ -804,7 +817,15 @@ class _SphereCameraPageState extends State<SphereCameraPage>
                     Expanded(
                         child: TourViewer(
                             points: [TourPoint.local('360°', output!)])),
-                    if (weakViews > 0)
+                    if (provisional)
+                      Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Text(context.tr(
+                          'Vista de prueba. $weakViews fotos tienen pocas coincidencias. Aún no está lista para publicar.',
+                          'Draft preview. $weakViews photos have weak visual matches. Not ready to publish.'),
+                          textAlign: TextAlign.center),
+                      )
+                    else if (weakViews > 0)
                       Text(context.tr('En $weakViews fotos hubo pocas coincidencias. Revisa las uniones.', 'Low visual overlap in $weakViews photos. Check seams.'), textAlign: TextAlign.center)
                     else Text(context.tr(
                         'Revisa techo, piso y uniones antes de usar.',
@@ -813,7 +834,10 @@ class _SphereCameraPageState extends State<SphereCameraPage>
                       TextButton(
                           onPressed: busy ? null : confirmReset,
                           child: Text(context.tr('Repetir', 'Retake'))),
-                      FilledButton(
+                      if (provisional)
+                        FilledButton(onPressed: busy ? null : viewOriginals,
+                          child: Text(context.tr('Ver fotos', 'View photos')))
+                      else FilledButton(
                           onPressed: busy ? null : () {
                             final f = output!;
                             output = null;
@@ -827,7 +851,28 @@ class _SphereCameraPageState extends State<SphereCameraPage>
                         child: ColoredBox(
                             color: Colors.black,
                             child: Center(
-                                child: canCompose
+                                child: canCompose && !busy
+                                    ? InkWell(
+                                        onTap: viewOriginals,
+                                        child: Column(
+                                          children: [
+                                            Expanded(child: Image.file(
+                                              File(frames.first['path']! as String),
+                                              fit: BoxFit.contain,
+                                              cacheHeight: 720,
+                                              errorBuilder: (_, __, ___) => const Icon(
+                                                Icons.photo_library_outlined, color: Colors.white, size: 48),
+                                            )),
+                                            Padding(
+                                              padding: const EdgeInsets.all(12),
+                                              child: Text(context.tr(
+                                                'Ver las ${frames.length} fotos',
+                                                'View all ${frames.length} photos'),
+                                                style: const TextStyle(color: Colors.white)),
+                                            ),
+                                          ],
+                                        ))
+                                    : canCompose
                                     ? Padding(
                                         padding: const EdgeInsets.symmetric(horizontal: 24),
                                         child: Column(
@@ -1040,4 +1085,75 @@ class _SphereCameraPageState extends State<SphereCameraPage>
                         ]))
                   ])));
   }
+}
+
+class _SphereOriginalsPage extends StatefulWidget {
+  const _SphereOriginalsPage({required this.paths});
+  final List<String> paths;
+
+  @override
+  State<_SphereOriginalsPage> createState() => _SphereOriginalsPageState();
+}
+
+class _SphereOriginalsPageState extends State<_SphereOriginalsPage> {
+  final controller = PageController();
+  int index = 0;
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  void go(int step) {
+    final next = index + step;
+    if (next >= 0 && next < widget.paths.length) {
+      controller.jumpToPage(next);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.black,
+    appBar: AppBar(
+      title: Text(context.tr('Foto ${index + 1} de ${widget.paths.length}',
+        'Photo ${index + 1} of ${widget.paths.length}')),
+    ),
+    body: SafeArea(
+      child: Column(children: [
+        Expanded(child: PageView.builder(
+          controller: controller,
+          itemCount: widget.paths.length,
+          onPageChanged: (value) => setState(() => index = value),
+          itemBuilder: (context, i) => InteractiveViewer(
+            maxScale: 4,
+            child: Center(child: Image.file(
+              File(widget.paths[i]),
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const Icon(
+                Icons.broken_image_outlined, color: Colors.white, size: 48),
+            )),
+          ),
+        )),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          IconButton(
+            tooltip: context.tr('Anterior', 'Previous'),
+            color: Colors.white,
+            disabledColor: Colors.grey,
+            icon: const Icon(Icons.chevron_left),
+            onPressed: index == 0 ? null : () => go(-1),
+          ),
+          Text('${index + 1} / ${widget.paths.length}',
+            style: const TextStyle(color: Colors.white)),
+          IconButton(
+            tooltip: context.tr('Siguiente', 'Next'),
+            color: Colors.white,
+            disabledColor: Colors.grey,
+            icon: const Icon(Icons.chevron_right),
+            onPressed: index + 1 == widget.paths.length ? null : () => go(1),
+          ),
+        ]),
+      ]),
+    ),
+  );
 }

@@ -30,6 +30,7 @@ struct Tile {
     int frame;
     cv::Rect low;
     cv::UMat image, mask;
+    cv::Mat weight;
 };
 using Progress=std::function<void(double,const char*)>;
 #include "sphere_alignment.hpp"
@@ -37,9 +38,10 @@ cv::Mat read(const std::string& path) {
     return cv::imread(path,cv::IMREAD_COLOR|cv::IMREAD_IGNORE_ORIENTATION);
 }
 void warp(const cv::Mat& source,const Camera& c,int width,int height,double origin,
-          const cv::Rect& roi,cv::Mat& image,cv::Mat& mask) {
+          const cv::Rect& roi,cv::Mat& image,cv::Mat& mask,cv::Mat* weight=nullptr) {
     cv::Mat mx(roi.size(),CV_32F,cv::Scalar(-1)),my(roi.size(),CV_32F,cv::Scalar(-1));
     mask=cv::Mat::zeros(roi.size(),CV_8U);
+    if(weight)*weight=cv::Mat::zeros(roi.size(),CV_32F);
     const float scaleX=static_cast<float>(source.cols)/c.small.width;
     const float scaleY=static_cast<float>(source.rows)/c.small.height;
     const auto R=c.world.t();
@@ -59,9 +61,65 @@ void warp(const cv::Mat& source,const Camera& c,int width,int height,double orig
             float sy=(c.cy+c.fy*ray[1]/ray[2])*scaleY;
             if(sx<2||sy<2||sx>=source.cols-2||sy>=source.rows-2)continue;
             a[x]=sx;b[x]=sy;m[x]=255;
+            if(weight) {
+                float edge=std::min(std::min(sx,source.cols-sx)/source.cols,
+                                    std::min(sy,source.rows-sy)/source.rows);
+                weight->at<float>(y,x)=std::pow(ray[2],5.f)*std::min(1.f,8.f*edge);
+            }
         }
     }
     cv::remap(source,image,mx,my,cv::INTER_LINEAR,cv::BORDER_CONSTANT);
+}
+// Fit a limited per-image color gain and offset from real overlapping samples.
+// Regularization keeps textureless or occluded views close to their original colors.
+struct Tone {
+    cv::Vec3d gain{1,1,1}, bias{0,0,0};
+    void apply(cv::Mat& image) const {
+        for(int y=0;y<image.rows;y++) {
+            auto* p=image.ptr<cv::Vec3b>(y);
+            for(int x=0;x<image.cols;x++)
+                for(int k=0;k<3;k++)p[x][k]=cv::saturate_cast<uchar>(p[x][k]*gain[k]+bias[k]);
+        }
+    }
+};
+std::vector<Tone> matchExposure(const std::vector<Tile>& tiles,int n) {
+    std::vector<Tone> tone(n);
+    for(int k=0;k<3;k++) {
+        cv::Mat normal=cv::Mat::zeros(2*n,2*n,CV_64F),rhs=cv::Mat::zeros(2*n,1,CV_64F);
+        for(size_t i=0;i<tiles.size();i++)for(size_t j=i+1;j<tiles.size();j++) {
+            auto& a=tiles[i];auto& b=tiles[j];
+            if(a.frame==b.frame)continue;
+            auto area=a.low&b.low;
+            if(area.area()<100)continue;
+            auto aa=area-a.low.tl(),bb=area-b.low.tl();
+            auto av=a.image.getMat(cv::ACCESS_READ)(aa),bv=b.image.getMat(cv::ACCESS_READ)(bb);
+            auto am=a.mask.getMat(cv::ACCESS_READ)(aa),bm=b.mask.getMat(cv::ACCESS_READ)(bb);
+            auto aw=a.weight(aa),bw=b.weight(bb);
+            for(int y=0;y<area.height;y+=3)for(int x=0;x<area.width;x+=3) {
+                if(!am.at<uchar>(y,x)||!bm.at<uchar>(y,x))continue;
+                double si=aw.at<float>(y,x),sj=bw.at<float>(y,x);
+                if(si<.12||sj<.12)continue;
+                double u=av.at<cv::Vec3b>(y,x)[k]/255.,v=bv.at<cv::Vec3b>(y,x)[k]/255.;
+                if(u<.025||u>.95||v<.025||v>.95||std::abs(u-v)>.32)continue;
+                double w=std::min(si,sj)/(1+std::pow((u-v)/.13,2));
+                int id[]={2*a.frame,2*a.frame+1,2*b.frame,2*b.frame+1};
+                double vals[]={u,1,-v,-1};
+                for(int p=0;p<4;p++)for(int q=0;q<4;q++)
+                    normal.at<double>(id[p],id[q])+=w*vals[p]*vals[q];
+            }
+        }
+        for(int i=0;i<n;i++) {
+            normal.at<double>(2*i,2*i)+=20;rhs.at<double>(2*i)+=20;
+            normal.at<double>(2*i+1,2*i+1)+=30;
+        }
+        cv::Mat sol;
+        if(!cv::solve(normal,rhs,sol,cv::DECOMP_CHOLESKY)||!cv::checkRange(sol))continue;
+        for(int i=0;i<n;i++) {
+            tone[i].gain[k]=std::clamp(sol.at<double>(2*i),.55,1.8);
+            tone[i].bias[k]=255*std::clamp(sol.at<double>(2*i+1),-.2,.2);
+        }
+    }
+    return tone;
 }
 Result compose(const std::vector<std::string>& paths,const std::vector<float>& poses,
                double lensX,double lensY,double origin,int width,const std::string& output,
@@ -89,11 +147,10 @@ Result compose(const std::vector<std::string>& paths,const std::vector<float>& p
     if(!alignViews(images,sensors,lensX,lensY,cameras,notify,unsupported))return {-1};
     notify(.57,"project");
     std::vector<Tile> tiles;
-    std::vector<cv::Point> corners;
-    std::vector<cv::UMat> colorLow,maskLow;
+
     cv::Mat coverageLow=cv::Mat::zeros(lh,lw,CV_8U);
     for(int i=0;i<n;++i) {
-        cv::Mat color,valid;warp(images[i],cameras[i],lw,lh,origin,cv::Rect(0,0,lw,lh),color,valid);
+        cv::Mat color,valid,weight;warp(images[i],cameras[i],lw,lh,origin,cv::Rect(0,0,lw,lh),color,valid,&weight);
         cv::bitwise_or(coverageLow,valid,coverageLow);
         cv::Rect bounds=cv::boundingRect(valid);
         if(bounds.empty())return {-1};
@@ -107,7 +164,7 @@ Result compose(const std::vector<std::string>& paths,const std::vector<float>& p
             b=(cv::Rect(b.x-3,b.y-3,b.width+6,b.height+6)&part);
             Tile t;t.frame=i;t.low=b;
             color(b).copyTo(t.image);valid(b).copyTo(t.mask);
-            tiles.push_back(t);corners.push_back(b.tl());colorLow.push_back(t.image);maskLow.push_back(t.mask.clone());
+            t.weight=weight(b).clone();tiles.push_back(t);
         }
         images[i].release();
         notify(.57+.095*(i+1)/n,"project");
@@ -131,43 +188,40 @@ Result compose(const std::vector<std::string>& paths,const std::vector<float>& p
     };
     auto gap=missing(coverageLow);if(gap[0]!=0)return gap;
     notify(.67,"exposure");
-    auto exposure=cv::detail::ExposureCompensator::createDefault(cv::detail::ExposureCompensator::GAIN);
-    exposure->feed(corners,colorLow,maskLow);
-    std::vector<cv::UMat> floats;
-    for(int i=0;i<int(colorLow.size());++i){
-        exposure->apply(i,corners[i],colorLow[i],maskLow[i]);
-        cv::UMat f;colorLow[i].convertTo(f,CV_32F);floats.push_back(f);
-        tiles[i].image.release();
-    }
-    colorLow.clear();
+    const auto exposure=matchExposure(tiles,n);
     notify(.69,"seams");
-    try {
-        cv::detail::GraphCutSeamFinder seam(cv::detail::GraphCutSeamFinder::COST_COLOR_GRAD);
-        seam.find(floats,corners,maskLow);
-    } catch(const cv::Exception& e) {
-        if(e.code==cv::Error::StsNoMem)throw;
-        for(size_t i=0;i<tiles.size();i++)maskLow[i]=tiles[i].mask.clone();
-        cv::detail::VoronoiSeamFinder seam;
-        seam.find(floats,corners,maskLow);
+    // Prefer the center of an original photo, where perspective and sharpness
+    // are strongest. One owner per ray avoids stacking duplicate objects.
+    cv::Mat best(lh,lw,CV_32F,cv::Scalar(-1)),owner(lh,lw,CV_16S,cv::Scalar(-1));
+    for(int j=0;j<int(tiles.size());j++){
+        auto& t=tiles[j];
+        auto mask=t.mask.getMat(cv::ACCESS_READ);
+        for(int y=0;y<t.low.height;y++)for(int x=0;x<t.low.width;x++) {
+            if(!mask.at<uchar>(y,x))continue;
+            auto& a=best.at<float>(y+t.low.y,x+t.low.x);
+            float w=t.weight.at<float>(y,x);
+            if(w>a){a=w;owner.at<short>(y+t.low.y,x+t.low.x)=j;}
+        }
     }
-    floats.clear();
     std::vector<cv::Mat> cuts(tiles.size());
-    for(size_t i=0;i<tiles.size();i++){
-        cv::dilate(maskLow[i].getMat(cv::ACCESS_READ),cuts[i],cv::Mat());
-        tiles[i].mask.release();
+    auto element=cv::getStructuringElement(cv::MORPH_ELLIPSE,cv::Size(5,5));
+    for(int j=0;j<int(tiles.size());j++) {
+        cv::Mat m=(owner(tiles[j].low)==j);
+        cv::dilate(m,cuts[j],element);
+        tiles[j].image.release();tiles[j].mask.release();tiles[j].weight.release();
     }
-    maskLow.clear();
+    best.release();owner.release();
     // Process a limited number of rows, with a common pyramid grid and
     // overlapping borders. Retain original source pixels for seam-mask gaps.
     cv::Mat jpg(height,width,CV_8UC3);
     cv::Mat coverage=cv::Mat::zeros(height,width,CV_8U);
-    const int rows=256, margin=48;
+    const int rows=256, margin=128;
     for(int top=0;top<height;top+=rows){
         int start=std::max(0,top-margin),end=std::min(height,top+rows+margin);
         int last=std::min(top+rows,height);
         cv::Rect strip(0,start,width,end-start);
         cv::Mat direct=cv::Mat::zeros(strip.size(),CV_8UC3);
-        cv::detail::MultiBandBlender blender(false,3);
+        cv::detail::MultiBandBlender blender(false,5);
         blender.prepare(strip);
         int fed=0;
         for(int j=0;j<int(tiles.size());++j){
@@ -180,7 +234,7 @@ Result compose(const std::vector<std::string>& paths,const std::vector<float>& p
             if(!cv::countNonZero(valid))continue;
             cv::Mat sub=coverage(r);
             cv::bitwise_or(sub,valid,sub);
-            exposure->apply(j,corners[j],color,valid);
+            exposure[t.frame].apply(color);
             color.copyTo(direct(r-strip.tl()),valid);
             cv::Mat large;
             const cv::Rect crop(0,(r.y-full.y)/4,t.low.width,r.height/4);

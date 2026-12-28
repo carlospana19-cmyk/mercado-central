@@ -209,8 +209,9 @@ void main() {
         isNotNull);
     await tester.pumpWidget(const SizedBox());
   });
+  for (final draftPreview in [false, true]) {
   testWidgets(
-      'Full sphere repairs coverage and retries joining without losing captures',
+      'Full sphere repairs coverage and retries joining (draft=$draftPreview)',
       (tester) async {
     final original = CameraPlatform.instance;
     final camera = _Camera();
@@ -261,7 +262,8 @@ void main() {
               plan.length - 1);
           final output = File('${camera.directory.path}/result.jpg')
             ..writeAsBytesSync(camera.bytes);
-          return {'status': 'complete', 'path': output.path};
+          return {'status': 'complete', 'path': output.path,
+            'weakViews': draftPreview ? plan.length ~/ 3 : 0};
         default:
           throw PlatformException(code: 'unknown');
       }
@@ -382,6 +384,16 @@ void main() {
     expect(composeCalls, 2);
     expect(find.text('Reintentar a 2048 px'), findsOneWidget);
     expect(find.text('Guardar ZIP'), findsOneWidget);
+    await tester.tap(find.byTooltip('Ver fotos'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Foto 1 de ${plan.length + 1}'), findsOneWidget);
+    await tester.tap(find.byTooltip('Siguiente'));
+    await tester.pump();
+    expect(find.text('Foto 2 de ${plan.length + 1}'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Reintentar a 2048 px'), findsOneWidget);
     expect(closureCalls, 2);
     expect(firstPaths.every((p) => File(p).existsSync()), isTrue);
     await tap('Reintentar a 2048 px');
@@ -391,12 +403,17 @@ void main() {
     await tap('Capturar zona faltante');
     expect(composeCalls, 4);
     expect(closureCalls, 2);
-    expect(find.text('Usar vista'), findsOneWidget);
+    expect(find.text('Usar vista'), draftPreview ? findsNothing : findsOneWidget);
+    if (draftPreview) {
+      expect(find.textContaining('Vista de prueba.'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Ver fotos'), findsOneWidget);
+    }
     expect(camera.photos, plan.length + 4);
     expect(
         firstPaths.where((p) => File(p).existsSync()).length, plan.length - 1);
     await tester.pumpWidget(const SizedBox());
   });
+  }
   for (final scenario in [
     'turn',
     'panorama',

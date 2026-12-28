@@ -37,7 +37,7 @@ static void neighbors(const Features& a,const Features& b,
     std::vector<double> components[3];
     std::vector<bool> used(b.descriptors.rows,false);
     for(const auto& pair:pairs){
-        if(pair.size()<2||pair[0].distance>=.74f*pair[1].distance) continue;
+        if(pair.size()<2||pair[0].distance>=.795f*pair[1].distance) continue;
         const auto& m=pair[0];
         if(used[m.trainIdx]) continue;
         auto u=a.normalized(m.queryIdx),v=b.normalized(m.trainIdx);
@@ -88,7 +88,7 @@ static bool refine(const std::vector<Tie>& ties,std::vector<cv::Matx33d>& rot,
         for(int i=0;i<n;i++){
             cv::Vec3d delta;
             cv::Rodrigues(rot[i]*prior[i].t(),delta);
-            double strength=i==0?8.:.17;
+            double strength=i==0?8.:.45;
             for(int k=0;k<3;k++){
                 normal.at<double>(3*i+k,3*i+k)+=strength;
                 rhs.at<double>(3*i+k)-=strength*delta[k];
@@ -122,14 +122,23 @@ static bool alignViews(const std::vector<cv::Mat>& images,const std::vector<cv::
     const int n=int(images.size());
     std::vector<Features> feats(n);
     std::vector<cv::Matx33d> rot(n);
-    auto sift=cv::SIFT::create(560);
+    auto sift=cv::SIFT::create(1000,3,.015);
+    auto contrast=cv::createCLAHE(2.5,cv::Size(8,8));
     for(int i=0;i<n;i++) {
         cv::Mat gray;cv::cvtColor(images[i],gray,cv::COLOR_BGR2GRAY);
         auto& a=feats[i];
         a.f=float(std::max(gray.cols/lensX,gray.rows/lensY));
         a.center=cv::Point2f(gray.cols*.5f,gray.rows*.5f);
         rot[i]=cv::Matx33d(sensors[i]);
+        // Contrast enhancement is used only for matching, never for the output.
+        contrast->apply(gray,gray);
         sift->detectAndCompute(gray,cv::noArray(),a.points,a.descriptors);
+        // RootSIFT: compare normalized histograms to better tolerate exposure changes.
+        for(int j=0;j<a.descriptors.rows;j++) {
+            auto row=a.descriptors.row(j);
+            cv::normalize(row,row,1.,0.,cv::NORM_L1);
+        }
+        if(!a.descriptors.empty())cv::sqrt(a.descriptors,a.descriptors);
         notify(.25+.12*(i+1)/n,"features");
     }
     std::vector<Tie> ties;
