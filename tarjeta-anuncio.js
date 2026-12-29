@@ -3,10 +3,10 @@
 // perfil del vendedor y en la sección "Más anuncios" del detalle.
 // Función pura, sin dependencias de Supabase. Toma el anuncio crudo (como viene
 // de la tabla `anuncios` con sus joins) y normaliza la imagen de portada.
-import { urlDetalle, precioTexto, badgeDe, inicialDe, videoBotonHTML, esc, planVigente } from './utilidades-ui.js';
+import { urlDetalle, precioTexto, badgeDe, inicialDe, videoBotonHTML, esc, planVigente, rebajaHTML, REBAJAS_VERIFICADAS } from './utilidades-ui.js';
 import { cleanLocationString } from './UIComponents.js';
 
-export function tarjetaAnuncioHTML(product) {
+export function tarjetaAnuncioHTML(product, {rebajasVerificadas = REBAJAS_VERIFICADAS} = {}) {
     // 1. Extraer la imagen correcta - formato unificado para todos los planes
     // Prioridad: imagen_portada > imagenes[0] > url_portada > url_galeria > placeholder
     let imagenUrl = null;
@@ -111,6 +111,7 @@ export function tarjetaAnuncioHTML(product) {
                                         <span class="likes-count">0</span>
                                 </button>
                         </div>
+                        ${rebajaHTML(ad, rebajasVerificadas)}
                         <h2 class="mc-card-titulo">${esc(ad.titulo)}</h2>
                         ${estadosHTML}
                         <p class="mc-card-meta"><i class="fas fa-map-marker-alt" aria-hidden="true"></i><span>${esc(ubicacionTexto)}</span></p>

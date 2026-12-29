@@ -65,15 +65,17 @@ export function initializeHomePage() {
                 document.querySelector('.hero-search')?.classList.add('has-paid-ad');
             }
 
-            if (window.heroSwiper) window.heroSwiper.destroy();
-            window.heroSwiper = new Swiper('.hero-swiper', {
-                loop: adsActivos.length > 1,
-                autoplay: { delay: 5000, disableOnInteraction: false },
-                pagination: { el: '.hero-swiper .swiper-pagination', clickable: true },
-                effect: 'fade',
-                fadeEffect: { crossFade: true }
-            });
-            return;
+            if (heroSlidesEl && document.querySelector('.hero-swiper') && typeof Swiper !== 'undefined') {
+                if (window.heroSwiper) window.heroSwiper.destroy();
+                window.heroSwiper = new Swiper('.hero-swiper', {
+                    loop: adsActivos.length > 1,
+                    autoplay: { delay: 5000, disableOnInteraction: false },
+                    pagination: { el: '.hero-swiper .swiper-pagination', clickable: true },
+                    effect: 'fade',
+                    fadeEffect: { crossFade: true }
+                });
+            }
+            // La publicidad patrocinada no cancela las tarjetas contratadas.
         }
         try {
             // Si la portada trae HTML del servidor, conservar sus nodos.
@@ -82,9 +84,10 @@ export function initializeHomePage() {
                     .from('anuncios')
                     .select(`${COLUMNAS_TARJETA}, imagenes(url_imagen), profiles(id, nombre_negocio, url_foto_perfil, nombre_completo)`)
                     .eq('activo', true)
-                    .eq('featured_plan', 'destacado')
+                    .or('is_sold.is.null,is_sold.eq.false')
+                    .in('featured_plan', ['destacado', 'top'])
                     .gt('featured_until', new Date().toISOString())
-                    .order('created_at', { ascending: false })
+                    .order('created_at', { ascending: false }).order('id', { ascending: true })
                     .limit(100);
     
                 if (premiumError) throw premiumError;
@@ -100,9 +103,10 @@ export function initializeHomePage() {
                         .from('anuncios')
                         .select(`${COLUMNAS_TARJETA}, profiles(id, nombre_negocio, url_foto_perfil, nombre_completo)`)
                         .eq('activo', true)
-                        .eq('featured_plan', 'destacado')
+                    .or('is_sold.is.null,is_sold.eq.false')
+                        .in('featured_plan', ['destacado', 'top'])
                         .gt('featured_until', new Date().toISOString())
-                        .order('created_at', { ascending: false })
+                        .order('created_at', { ascending: false }).order('id', { ascending: true })
                         .limit(20);
                     ads = adsWithoutFilter || [];
                     premiumError = error2;
@@ -127,7 +131,8 @@ export function initializeHomePage() {
                         .from('anuncios')
                         .select(`${COLUMNAS_TARJETA}, imagenes(url_imagen), profiles(id, nombre_negocio, url_foto_perfil, nombre_completo)`)
                         .eq('activo', true)
-                        .order('created_at', { ascending: false })
+                    .or('is_sold.is.null,is_sold.eq.false')
+                        .order('created_at', { ascending: false }).order('id', { ascending: true })
                         .limit(12);
     
                     if (recentError) {
@@ -145,7 +150,7 @@ export function initializeHomePage() {
     
                 container.innerHTML = renderHome(ads);
             }
-            if (!container.querySelector('.elite-banner')) return;
+            if (!container.querySelector('.elite-banner, .mc-card')) return;
             if (container.dataset.interactive) return;
             container.dataset.interactive = '1';
             const ratings = [...container.querySelectorAll('[data-rating-id]')];

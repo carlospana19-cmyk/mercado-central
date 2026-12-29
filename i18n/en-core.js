@@ -1,4 +1,5 @@
 mcI18nAdd("en", {
+"Autos Usados": "Used Cars",
 /* ===== Navbar / buscador ===== */
 "Menú": "Menu", "Mi perfil": "My profile", "Cerrar Sesión": "Log out", "Iniciar sesión": "Log in",
 "Publicar anuncio": "Post an ad", "Mi Panel": "My dashboard", "Cerrar menú": "Close menu", "Abrir menú": "Open menu",

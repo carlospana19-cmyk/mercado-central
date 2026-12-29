@@ -7,7 +7,7 @@ export function paidPlan(plan) {
 }
 export function canEditInteractive(ad, now=Date.now()) {
     return paidPlan(ad?.featured_plan ?? ad?.selected_plan) &&
-        (ad.featured_until == null || Date.parse(ad.featured_until)>now);
+        (Date.parse(ad.featured_until)>now);
 }
 export function newDraft(raw={}) {
     const data=parseImmersive(raw);

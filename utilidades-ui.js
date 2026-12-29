@@ -13,7 +13,7 @@ export function esc(s) {
 // NUNCA usar select('*'): arrastraría embedding, contact_*, lat/long, créditos IA, etc.
 // Si una tarjeta sale sin dato, añade aquí la columna que falta.
 export const COLUMNAS_TARJETA = [
-    'id', 'user_id', 'titulo', 'descripcion', 'precio', 'categoria', 'subcategoria',
+    'id', 'user_id', 'titulo', 'descripcion', 'precio', 'precio_original', 'categoria', 'subcategoria',
     'provincia', 'distrito', 'ubicacion',
     // direccion_exacta NO va aquí: es la dirección física del vendedor y
     // viajaría al navegador sin sesión. Si el comprador la necesita, se
@@ -35,7 +35,8 @@ export function destacadoVigente(anuncio) {
 // Plan efectivo en minúsculas: el comprado si está vigente, 'free' si no.
 export function planVigente(anuncio) {
     if (!destacadoVigente(anuncio)) return 'free';
-    return anuncio.featured_plan ? String(anuncio.featured_plan).toLowerCase().trim() : 'free';
+    const p = String(anuncio.featured_plan || '').toLowerCase().trim();
+    return p === 'top' ? 'destacado' : ['basico', 'premium', 'destacado'].includes(p) ? p : 'free';
 }
 
 // URL real del detalle de un anuncio (la misma que ya usa search-global.js y las tarjetas actuales).
@@ -50,6 +51,27 @@ export function precioTexto(anuncio) {
     const precio = Number(bruto);
     if (!isFinite(precio) || precio <= 0) return null;
     return 'B/. ' + precio.toLocaleString('es-PA');
+}
+
+
+export function pesoPlan(ad) {
+    return {free:0, basico:1, premium:2, destacado:3}[planVigente(ad)] ?? 0;
+}
+
+// Precio anterior registrado en BD; activar presentación solo tras validar
+// el mecanismo de escritura en servidor. No se acepta precio de referencia del formulario.
+export function rebajaPrecio(ad) {
+    const anterior = Number(ad?.precio_original);
+    const actual = Number(ad?.precio);
+    if (ad?.is_sold || !Number.isFinite(anterior) || !Number.isFinite(actual) || actual <= 0 || anterior <= actual) return null;
+    const porcentaje = Math.floor((anterior - actual) / anterior * 100 + 1e-9);
+    if (porcentaje < 1) return null;
+    return {anterior: precioTexto({precio:anterior}), porcentaje};
+}
+export const REBAJAS_VERIFICADAS = false; // Habilitar SOLO al aplicar y verificar el SQL de revisión.
+export function rebajaHTML(ad, verified = REBAJAS_VERIFICADAS) {
+    const r = verified ? rebajaPrecio(ad) : null;
+    return r ? `<span class="mc-price-drop"><del aria-label="Precio anterior">${esc(r.anterior)}</del><span class="mc-price-drop-label" title="Precio reducido">−${r.porcentaje}%</span></span>` : '';
 }
 
 // "Nuevo": el anuncio tiene menos de 24 horas (usa created_at o fecha_publicacion, campos reales).

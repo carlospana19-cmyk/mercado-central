@@ -9,6 +9,7 @@ test('Android plan parity including expiry and TOP alias',()=>{
     assert.ok(paidPlan('top'));assert.ok(paidPlan('premium'));assert.ok(!paidPlan('free'));
     assert.ok(!canEditInteractive({featured_plan:'free',selected_plan:'premium'}));
     assert.ok(!canEditInteractive({featured_plan:'premium',featured_until:'invalid'}));
+    assert.ok(!canEditInteractive({featured_plan:'premium',featured_until:null}));
     assert.ok(!canEditInteractive({featured_plan:'premium',featured_until:'2020-01-01'},Date.parse('2021-01-01')));
     assert.ok(canEditInteractive({selected_plan:'basico',featured_until:'2031-01-01'},Date.parse('2030-01-01')));
 });
@@ -27,7 +28,7 @@ test('reject one-frame giro, too many scenes and empty labels',()=>{
 });
 function fake(failAt=Infinity,plan='premium'){
     const calls=[],removed=[],updates=[];
-    const ad={featured_plan:plan,selected_plan:plan,featured_until:null,atributos_clave:{marca:'Honda'}};
+    const ad={featured_plan:plan,selected_plan:plan,featured_until:'2099-01-01',atributos_clave:{marca:'Honda'}};
     const client={storage:{from(bucket){
         assert.equal(bucket,'imagenes_anuncios');
         return {upload:async(path,file,opts)=>{calls.push({path,opts});return {error:calls.length===failAt?Error('falló'):null};},getPublicUrl:path=>({data:{publicUrl:'https://example.test/'+path}}),remove:async paths=>{removed.push(...paths);}};

@@ -3,7 +3,7 @@ import {orderResults,RESULTS_PER_PAGE} from '../results-order.js'
 import {tarjetaAnuncioHTML} from '../tarjeta-anuncio.js'
 const ads = Array.from({length:15},(_,id)=>({id,titulo:'Auto <prueba>',precio:12,created_at:new Date(1600000000000+id*1000).toISOString()}))
 Object.assign(ads[0],{plan_priority:4,featured_until:'2000-01-01'})
-Object.assign(ads[1],{plan_priority:3,featured_until:'2099-01-01'})
+Object.assign(ads[1],{featured_plan:'destacado',plan_priority:3,featured_until:'2099-01-01'})
 const ordered = orderResults(ads)
 assert.equal(ordered[0].id,1)
 assert.equal(ordered[1].id,14)

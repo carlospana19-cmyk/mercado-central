@@ -45,7 +45,7 @@ function showTour(points) {
     const {dialog,stage,status,controls}=openDialog('Recorrido 360°');
     let viewer, index=0, generation=0, timeout;
     const select=document.createElement('select'); select.setAttribute('aria-label','Ambiente');
-    points.forEach((p,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=p.name;select.append(option);});
+    points.forEach((p,i)=>{const option=document.createElement('option');option.value=String(i);option.textContent=p.name;option.setAttribute("data-no-i18n","");select.append(option);});
     const prev=button('← Anterior',()=>load(index-1));
     const next=button('Siguiente →',()=>load(index+1));
     const retry=button('Reintentar',()=>load(index)); retry.hidden=true;

@@ -16,3 +16,11 @@ mcI18nAdd("en", {
 mcI18nPattern("en", /^(.+) \| Mercados Central$/, function (m, t) { var r = t(m[1]); return r ? r + " | Mercados Central" : null; });
 mcI18nPattern("en", /^(.+) - Mercados Central$/, function (m, t) { var r = t(m[1]); return r ? r + " - Mercados Central" : null; });
 
+
+mcI18nPattern("en", /^Recorrido 360° · (\d+\/12)$/, m => "360° tour · " + m[1]);
+mcI18nPattern("en", /^Giro exterior · (\d+\/24)$/, m => "Exterior rotation · " + m[1]);
+mcI18nPattern("en", /^Nombre del ambiente (\d+)$/, m => "Room name " + m[1]);
+mcI18nPattern("en", /^Foto (\d+)$/, m => "Photo " + m[1]);
+mcI18nPattern("en", /^Cargando (.+)…$/, m => "Loading " + m[1] + "…");
+mcI18nPattern("en", /^(.+) · (Esfera completa|Panorama horizontal)$/, (m,t) => m[1] + " · " + t(m[2]));
+mcI18nPattern("en", /^(\d+ \/ \d+) · Desliza para girar$/, m => m[1] + " · Swipe to rotate");

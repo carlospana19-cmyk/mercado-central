@@ -1769,7 +1769,7 @@ if (ad.url_galeria && Array.isArray(ad.url_galeria) && ad.url_galeria.length > 0
         const updateData = {
             titulo: formData.get('titulo') || '',
             descripcion: formData.get('descripcion') || '',
-            precio: parseInt(formData.get('precio'), 10) || 0,
+            precio: Number(formData.get('precio')) || 0,
             categoria: selectedMainCategory || '',
             subcategoria: selectedSubcategory || '',
             provincia: formData.get('provincia') || '',

@@ -1,5 +1,5 @@
 import { generateAttributesHTML, cleanLocationString } from './UIComponents.js'
-import { urlDetalle, precioTexto, badgeDe, inicialDe, videoBotonHTML, esc, planVigente } from './utilidades-ui.js'
+import { urlDetalle, precioTexto, badgeDe, inicialDe, videoBotonHTML, esc, planVigente, pesoPlan, rebajaHTML, REBAJAS_VERIFICADAS } from './utilidades-ui.js'
 import { generateLikeButtonHTML } from './like-button.js'
 
 // Los atributos pueden incluir texto libre. Escapar antes de interpolar los chips.
@@ -11,7 +11,8 @@ function safeAttributes(value) {
     return value
 }
 
-export function renderHome(ads) {
+export function renderHome(ads, {rebajasVerificadas = REBAJAS_VERIFICADAS} = {}) {
+    ads = [...new Map(ads.filter(ad => ad.activo !== false && !ad.is_sold).map(ad => [String(ad.id), ad])).values()];
     if (!ads.length) return '<p class="no-ads-message">Aún no hay publicaciones. ¡Sé el primero en publicar!</p>'
     let adsHTML = '';
 
@@ -50,7 +51,7 @@ const getVideoEmbedUrl = (videoUrl) => {
         } else {
             mainImage = 'https://via.placeholder.com/800x400?text=Sin+Imagen';
         }
-        const priceFormatted = new Intl.NumberFormat('es-PA', { style: 'currency', currency: 'PAB' }).format(ad.precio);
+        const priceFormatted = precioTexto(ad) || "A consultar";
         
         const vendorProfile = ad.profiles ? (Array.isArray(ad.profiles) ? ad.profiles[0] : ad.profiles) : null;
         const vendorPhoto = vendorProfile?.url_foto_perfil;
@@ -142,7 +143,7 @@ const getVideoEmbedUrl = (videoUrl) => {
                 ${soldBadge}
                 ${mediaHTML}
                 <div class="elite-banner-content">
-                    <div class="elite-banner-price">${esc(priceFormatted)}</div>
+                    <div class="elite-banner-price">${esc(priceFormatted)}${rebajaHTML(ad, rebajasVerificadas)}</div>
                     <h3 class="elite-banner-title">${esc(ad.titulo)}</h3>
                     <div class="elite-banner-location">
                         <i class="fas fa-map-marker-alt"></i>
@@ -249,6 +250,7 @@ const getVideoEmbedUrl = (videoUrl) => {
                         <span class="${precio ? 'mc-precio-valor' : 'mc-precio-vacio'}">${esc(precio || 'A consultar')}</span>
                         ${generateLikeButtonHTML(esc(ad.id), 0, false)}
                     </div>
+                    ${rebajaHTML(ad, rebajasVerificadas)}
                     <h3 class="mc-card-titulo">${esc(ad.titulo)}</h3>
                     ${estadosHTML}
                     <p class="mc-card-meta"><i class="fas fa-map-marker-alt" aria-hidden="true"></i><span>${esc(ubicacion)}</span></p>
@@ -259,12 +261,17 @@ const getVideoEmbedUrl = (videoUrl) => {
     // --- EL EMBUDO DE CASCADA PERFECTA ---
 
     // 1. Traemos 100 anuncios de Supabase (o más)
-                const allGoldAds = [...ads].sort((a, b) => {
+                const allGoldAds = ads.filter(ad => planVigente(ad) === 'destacado').sort((a, b) => {
         const dateA = new Date(a.created_at || a.fecha_publicacion || 0);
         const dateB = new Date(b.created_at || b.fecha_publicacion || 0);
-        return dateB - dateA; // Los más recientes primero
+        return (dateB - dateA || 0) || String(a.id).localeCompare(String(b.id), "en", {numeric:true}); // Los más recientes primero
     });
 
+    // Si no hay Destacados, no regalar el escaparate contratado.
+    if (!allGoldAds.length) {
+        const recent = [...ads].sort((a,b) => pesoPlan(b)-pesoPlan(a) || (new Date(b.created_at || b.fecha_publicacion || 0)-new Date(a.created_at || a.fecha_publicacion || 0)) || String(a.id).localeCompare(String(b.id), "en", {numeric:true}));
+        return `<div class="main-content-wrapper"><div class="section-header-golden"><h2 class="header-title-golden">Anuncios recientes</h2></div><div class="ads-row row-3-cols">${recent.map(generateCardHTML).join('')}</div></div>`;
+    }
     // Nivel 1: BANNER PRINCIPAL (Los 5 más recientes)
     const bannerAds = allGoldAds.slice(0, 5);
 

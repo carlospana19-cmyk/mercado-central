@@ -169,7 +169,7 @@ window.getPendingTokenData = getPendingTokenData;
 // =====================================================
 // HELPERS DE VIGENCIA DEL TOKEN (featured_until / plan_priority / cortesía)
 // =====================================================
-const TOKEN_PLAN_PRIORITY = { premium: 4, destacado: 3, basico: 2 };
+const TOKEN_PLAN_PRIORITY = { destacado: 3, premium: 2, basico: 1 };
 const MS_DIA_TOKEN = 86400000;
 
 function normalizeTokenPlan(plan) {
@@ -1449,9 +1449,9 @@ function showCommunityFields() {
                             <h3>GRATIS</h3>
                             <p class="plan-price">$0.00</p>
                             <ul class="plan-features">
-                                <li>✓ Hasta 3 fotos</li>
+                                <li>✓ Hasta 5 fotos</li>
                                 <li>✓ Publicación inmediata</li>
-                                <li>✓ Acceso a 500+ compradores</li>
+
                                 <li>✓ 30 días de vigencia</li>
                             </ul>
                             <button class="btn-plan btn-plan-free" data-plan="gratis">
@@ -1462,12 +1462,12 @@ function showCommunityFields() {
                         <div class="plan-option plan-basico" data-plan="basico">
                             <div class="plan-badge">Popular</div>
                             <h3>BÁSICO</h3>
-                            <p class="plan-price">$5.00</p>
+                            <p class="plan-price">$${APP_CONFIG.PLAN_LIMITS.basico.price.toFixed(2)}</p>
                             <ul class="plan-features">
-                                <li>✓ Hasta 5 fotos</li>
+                                <li>✓ Hasta ${APP_CONFIG.PLAN_LIMITS.basico.maxFotos} fotos</li>
                                 <li>✓ Destaca sobre anuncios gratis</li>
-                                <li>✓ Acceso a 2000+ compradores</li>
-                                <li>✓ Reposicionamiento diario</li>
+
+
                                 <li>✓ 1 Optimización de descripción con IA</li>
                                 <li>✓ 30 días de vigencia</li>
                             </ul>
@@ -1479,14 +1479,14 @@ function showCommunityFields() {
                         <div class="plan-option plan-premium" data-plan="premium">
                             <div class="plan-badge">Best Seller</div>
                             <h3>PREMIUM</h3>
-                            <p class="plan-price">$10.00</p>
+                            <p class="plan-price">$${APP_CONFIG.PLAN_LIMITS.premium.price.toFixed(2)}</p>
                             <ul class="plan-features">
-                                <li>✓ Hasta 10 fotos + carrusel</li>
+                                <li>✓ Hasta ${APP_CONFIG.PLAN_LIMITS.premium.maxFotos} fotos + carrusel</li>
                                 <li>✓ Destacado en resultados</li>
-                                <li>✓ Acceso a 5000+ compradores</li>
+
                                 <li>✓ Estadísticas básicas</li>
                                 <li>✓ 3 Optimizaciones de descripción con IA</li>
-                                <li>✓ Reposicionamiento cada 6 horas</li>
+
                                 <li>✓ 30 días de vigencia</li>
                             </ul>
                             <button class="btn-plan btn-plan-paid" data-plan="premium">
@@ -1496,14 +1496,14 @@ function showCommunityFields() {
 
                         <div class="plan-option plan-destacado" data-plan="destacado">
                             <h3>DESTACADO</h3>
-                            <p class="plan-price">$20.00</p>
+                            <p class="plan-price">$${APP_CONFIG.PLAN_LIMITS.destacado.price.toFixed(2)}</p>
                             <ul class="plan-features">
-                                <li>✓ Hasta 15 fotos + carrusel</li>
+                                <li>✓ Hasta ${APP_CONFIG.PLAN_LIMITS.destacado.maxFotos} fotos + carrusel</li>
                                 <li>✓ Posición premium en búsquedas</li>
-                                <li>✓ Acceso a 10000+ compradores</li>
+
                                 <li>✓ Estadísticas detalladas</li>
                                 <li>✓ 5 Optimizaciones de descripción con IA</li>
-                                <li>✓ Reposicionamiento cada 3 horas</li>
+
                                 <li>✓ 1 video HD</li>
                                 <li>✓ 30 días de vigencia</li>
                             </ul>

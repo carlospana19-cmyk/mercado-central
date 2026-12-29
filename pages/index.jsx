@@ -12,8 +12,8 @@ export async function getServerSideProps({res}) {
     const url = new URL('/rest/v1/anuncios',origin)
     url.search = new URLSearchParams({
       select:COLUMNAS_TARJETA+',imagenes(url_imagen),profiles(id,nombre_negocio,url_foto_perfil,nombre_completo)',
-      activo:'eq.true', order:'created_at.desc', limit:featured?'100':'12',
-      ...(featured ? {featured_plan:'eq.destacado',featured_until:'gt.'+new Date().toISOString()} : {})
+      activo:'eq.true', or:'(is_sold.is.null,is_sold.eq.false)', order:'created_at.desc,id.asc', limit:featured?'100':'12',
+      ...(featured ? {featured_plan:'in.(destacado,top)',featured_until:'gt.'+new Date().toISOString()} : {})
     })
     const response = await fetch(url,{headers:{apikey:key},signal})
     if(!response.ok) throw Error('Consulta pública fallida')
