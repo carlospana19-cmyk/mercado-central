@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../../core/l10n/app_language.dart';
+import '../../../core/utils/ad_placement.dart';
+import 'price_drop.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -136,20 +138,16 @@ class AdCard extends StatelessWidget {
   /// Mejoras del plan (enhancements): puede llegar como Map o string JSON.
   Map<String, dynamic> get _enhancements => _decodeMap(anuncio['enhancements']);
 
+  String _priceText(BuildContext context) {
+    final value = Formatos.precioUsd(anuncio['precio']);
+    return value == 'A consultar' ? context.tr(value, 'Contact for price') : value;
+  }
+
   /// Píldora "Urgente" sobre la foto: solo si enhancements.is_urgent = true.
   bool get _esUrgente => _enhancements['is_urgent'] == true;
 
   /// "Destacado": plan dorado/diamante (destacado/top/elite), igual que la web.
-  bool get _esDestacado {
-    final plan = (anuncio['featured_plan'] ??
-            anuncio['selected_plan'] ??
-            anuncio['plan'] ??
-            '')
-        .toString()
-        .toLowerCase()
-        .trim();
-    return plan == 'destacado' || plan == 'top' || plan == 'elite';
-  }
+  bool get _esDestacado => effectivePlan(anuncio) == 'destacado';
 
   /// Portada con la prioridad de la web.
   String get _coverUrl => _portadaUrl(anuncio);
@@ -232,7 +230,7 @@ class AdCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  Formatos.precioUsd(anuncio['precio']),
+                  _priceText(context),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -254,6 +252,7 @@ class AdCard extends StatelessWidget {
               ],
             ],
           ),
+          PriceDrop(ad: anuncio),
           const SizedBox(height: 2),
           Text(
             anuncio['titulo']?.toString() ?? 'Sin título',
@@ -374,11 +373,7 @@ class AdCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final adId = anuncio['id']?.toString() ?? '';
-    final plan = (anuncio['featured_plan'] ??
-            anuncio['selected_plan'] ??
-            anuncio['plan'] ??
-            'free')
-        .toString();
+    final plan = effectivePlan(anuncio);
     final isSold = anuncio['is_sold'] == true;
     final profile = _profile;
 
@@ -473,18 +468,18 @@ class AdCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(999),
                           border: Border.all(color: _urgenteBorde),
                         ),
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            FaIcon(
+                            const FaIcon(
                               FontAwesomeIcons.clock,
                               size: 9,
                               color: _urgenteTexto,
                             ),
-                            SizedBox(width: 4),
+                            const SizedBox(width: 4),
                             Text(
-                              'Urgente',
-                              style: TextStyle(
+                              context.tr('Urgente', 'Urgent'),
+                              style: const TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w600,
                                 color: _urgenteTexto,
@@ -510,7 +505,7 @@ class AdCard extends StatelessWidget {
                             borderRadius: BorderRadius.circular(99),
                           ),
                           child: Text(
-                            'VENDIDO',
+                            context.tr('VENDIDO', 'SOLD'),
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: compact ? 10 : 12,
@@ -629,7 +624,7 @@ class AdCard extends StatelessWidget {
                         child: Text(
                           // USD "$1,250.00" (FASE 1) con el criterio
                           // "A consultar" de precioTexto (utilidades-ui.js).
-                          Formatos.precioUsd(anuncio['precio']),
+                          _priceText(context),
                           style: const TextStyle(
                             fontSize: 21,
                             fontWeight: FontWeight.w700,
@@ -664,6 +659,7 @@ class AdCard extends StatelessWidget {
                       ],
                     ],
                   ),
+                  PriceDrop(ad: anuncio),
                   const SizedBox(height: 6),
                   Text(
                     anuncio['titulo']?.toString() ?? 'Sin título',

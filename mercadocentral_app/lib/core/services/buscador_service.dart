@@ -1,3 +1,4 @@
+import '../utils/ad_placement.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../utils/preferencias_busqueda.dart';
@@ -148,7 +149,7 @@ class BuscadorService {
     var query = Supabase.instance.client
         .from('anuncios')
         .select(
-            '*, imagenes(url_imagen), profiles(nombre_negocio, nombre_completo, url_foto_perfil)');
+            '*, imagenes(url_imagen), profiles(nombre_negocio, nombre_completo, url_foto_perfil)').eq('activo', true);
 
     final texto = f.texto.trim().toLowerCase();
     if (texto.isNotEmpty) {
@@ -197,21 +198,8 @@ class BuscadorService {
   /// Orden de la web (results-logic.js): jerarquía antibalas por plan con
   /// desempate por fecha; el dropdown de precio reordena por encima.
   static void ordenarComoWeb(List<Map<String, dynamic>> ads, String orden) {
-    ads.sort((a, b) {
-      final pesoA = _pesoPlan(a);
-      final pesoB = _pesoPlan(b);
-      if (pesoA != pesoB) return pesoB - pesoA;
-
-      final fechaA = DateTime.tryParse(
-            (a['created_at'] ?? a['fecha_publicacion'] ?? '').toString(),
-          ) ??
-          DateTime.fromMillisecondsSinceEpoch(0);
-      final fechaB = DateTime.tryParse(
-            (b['created_at'] ?? b['fecha_publicacion'] ?? '').toString(),
-          ) ??
-          DateTime.fromMillisecondsSinceEpoch(0);
-      return fechaB.compareTo(fechaA);
-    });
+    final now = DateTime.now();
+    ads.sort((a,b)=>compareAds(a,b,now:now));
 
     if (orden == 'price-asc') {
       ads.sort((a, b) => _precioDe(a).compareTo(_precioDe(b)));
@@ -225,31 +213,4 @@ class BuscadorService {
   static double _precioDe(Map<String, dynamic> ad) =>
       double.tryParse('${ad['precio']}') ?? 0;
 
-  /// getPlanWeight de results-logic.js: busca la palabra clave real del plan.
-  static int _pesoPlan(Map<String, dynamic> ad) {
-    final plan = (ad['featured_plan'] ?? ad['selected_plan'] ?? '')
-        .toString()
-        .toLowerCase()
-        .trim();
-    if (plan.isEmpty) return 1;
-    // 4 puntos (ORO)
-    if (plan.contains('top') ||
-        plan.contains('destacado') ||
-        plan.contains('oro')) {
-      return 4;
-    }
-    // 3 puntos (PLATA)
-    if (plan.contains('premium') ||
-        plan.contains('plus') ||
-        plan.contains('plata')) {
-      return 3;
-    }
-    // 2 puntos (BRONCE)
-    if (plan.contains('basico') ||
-        plan.contains('básico') ||
-        plan.contains('bronce')) {
-      return 2;
-    }
-    return 1; // Gratis
-  }
 }

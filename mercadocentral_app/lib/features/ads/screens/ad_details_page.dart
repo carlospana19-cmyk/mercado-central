@@ -1,3 +1,4 @@
+import '../../home/widgets/price_drop.dart';
 import 'dart:convert'; // NUEVO: Para decodificar los atributos clave
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -775,6 +776,7 @@ class _AdDetailsPageState extends State<AdDetailsPage> {
                       color: Mc.texto,
                     ),
                   ),
+                  PriceDrop(ad: ad),
                   const SizedBox(height: 15),
 
                   // Ubicación

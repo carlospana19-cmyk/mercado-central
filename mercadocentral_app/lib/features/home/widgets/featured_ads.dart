@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../theme/mc_colores.dart';
 import 'ads_grid.dart';
+import 'ad_card.dart';
+import '../../../core/utils/ad_placement.dart';
+import '../../../core/l10n/app_language.dart';
 
 class FeaturedAds extends StatefulWidget {
   final String categoriaFiltro;
@@ -33,59 +36,44 @@ class _FeaturedAdsState extends State<FeaturedAds> {
   }
 
   Future<List<Map<String, dynamic>>> _fetchAds() async {
-    var query = Supabase.instance.client
-        .from('anuncios')
-        .select(
-            '*, imagenes(url_imagen), profiles(id, nombre_negocio, url_foto_perfil, nombre_completo)')
-        .eq('activo', true)
-        .eq('is_sold', false);
-
-    // 🚨 1. EL FILTRO BLINDADO: Usamos comillas dobles (\") para proteger las palabras con espacios
-    if (widget.categoriaFiltro != 'Todos') {
-      query = query.or(
-          'categoria.eq."${widget.categoriaFiltro}",subcategoria.eq."${widget.categoriaFiltro}"');
-    }
-
-    // 2. Descargamos los anuncios más recientes de esa categoría
-    final response =
-        await query.order('created_at', ascending: false).limit(30);
-    List<Map<String, dynamic>> ads = List<Map<String, dynamic>>.from(response);
-
-    // 3. ORDENAMIENTO VIP (Destacado > Premium > Básico > Gratis)
-    int getPlanScore(String? planName) {
-      if (planName == null) return 1;
-      final p = planName.toLowerCase().trim();
-      if (p == 'destacado') return 4;
-      if (p == 'premium') return 3;
-      if (p == 'basico' || p == 'básico') return 2;
-      return 1;
-    }
-
-    ads.sort((a, b) {
-      String? planA = a['selected_plan']?.toString() ??
-          a['featured_plan']?.toString() ??
-          a['plan']?.toString();
-      String? planB = b['selected_plan']?.toString() ??
-          b['featured_plan']?.toString() ??
-          b['plan']?.toString();
-
-      int scoreA = getPlanScore(planA);
-      int scoreB = getPlanScore(planB);
-
-      if (scoreA != scoreB) {
-        return scoreB.compareTo(scoreA); // Prioriza el plan de pago
+    // Same bounded selection as web: reserve paid placements, then fallback.
+    Future<List<Ad>> fetch(bool featured) async {
+      var query = Supabase.instance.client
+          .from('anuncios')
+          .select('id,user_id,titulo,descripcion,precio,precio_original,categoria,subcategoria,provincia,distrito,ubicacion,url_portada,url_galeria,url_video,atributos_clave,enhancements,is_sold,activo,created_at,fecha_publicacion,featured_plan,featured_until,plan_priority,visitas,imagenes(url_imagen),profiles(id,nombre_negocio,url_foto_perfil,nombre_completo)')
+          .eq('activo', true)
+          .or('is_sold.is.null,is_sold.eq.false');
+      if (widget.categoriaFiltro != 'Todos') {
+        query = query.or('categoria.eq."${widget.categoriaFiltro}",subcategoria.eq."${widget.categoriaFiltro}"');
       }
+      if (featured) {
+        query = query.inFilter('featured_plan', ['destacado','top'])
+          .gt('featured_until', DateTime.now().toUtc().toIso8601String());
+      }
+      final response = await query.order('created_at',ascending:false)
+        .order('id',ascending:true).limit(featured ? 100 : 12);
+      return List<Ad>.from(response);
+    }
+    final featured = await fetch(true);
+    if (featured.isEmpty) return await fetch(false);
+    return featured;
+  }
 
-      // En caso de empate, prioriza el más reciente
-      DateTime dateA =
-          DateTime.tryParse(a['created_at'].toString()) ?? DateTime.now();
-      DateTime dateB =
-          DateTime.tryParse(b['created_at'].toString()) ?? DateTime.now();
-      return dateB.compareTo(dateA);
+  Widget _row(String title, List<Ad> ads, {bool banner = false}) {
+    if (ads.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(builder: (context, constraints) {
+      final width = (constraints.maxWidth * (banner ? .87 : .62)).clamp(190.0, banner ? 480.0 : 280.0).toDouble();
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+          child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+        SingleChildScrollView(scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            for (final ad in ads) Padding(padding: const EdgeInsets.only(right: 12),
+              child: SizedBox(width: width, child: AdCard(key: ValueKey(ad['id']), anuncio: ad))),
+          ])),
+      ]);
     });
-
-    // 4. Retorna el batallón ordenado
-    return ads.take(20).toList();
   }
 
   @override
@@ -108,8 +96,15 @@ class _FeaturedAdsState extends State<FeaturedAds> {
 
         final ads = snapshot.data!;
 
-        // Cuadrícula de 2 columnas con tarjetas compactas.
-        return AdsGrid(ads: ads);
+        final placement = HomePlacement.fromAds(ads);
+        if (placement.banner.isEmpty) return AdsGrid(ads: placement.recent);
+        return Column(children: [
+          _row(context.tr('Recién agregado', 'Recently added'), placement.banner, banner: true),
+          if (placement.grid.isNotEmpty) AdsGrid(ads: placement.grid),
+          _row(context.tr('Vehículos destacados', 'Featured vehicles'), placement.vehicles),
+          _row(context.tr('Bienes raíces destacados', 'Featured real estate'), placement.realEstate),
+          _row(context.tr('Más destacados', 'More featured listings'), placement.other),
+        ]);
       },
     );
   }
