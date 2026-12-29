@@ -87,7 +87,7 @@ List<String> _decodeGaleria(dynamic raw) {
 
 /// Imagen de portada con la prioridad EXACTA de tarjeta-anuncio.js:
 /// imagen_portada > imagenes[0].url_imagen > url_portada > url_galeria[0].
-String _portadaUrl(Map<String, dynamic> ad) {
+String adCoverUrl(Map<String, dynamic> ad) {
   final portada = ad['imagen_portada']?.toString().trim() ?? '';
   if (portada.isNotEmpty) return portada;
   final imagenes = ad['imagenes'];
@@ -150,7 +150,7 @@ class AdCard extends StatelessWidget {
   bool get _esDestacado => effectivePlan(anuncio) == 'destacado';
 
   /// Portada con la prioridad de la web.
-  String get _coverUrl => _portadaUrl(anuncio);
+  String get _coverUrl => adCoverUrl(anuncio);
 
   /// Galería real (portada + galería, sin duplicados): alimenta la foto
   /// y el conteo 📷, igual que tarjeta-anuncio.js.

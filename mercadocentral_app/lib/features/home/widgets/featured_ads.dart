@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../theme/mc_colores.dart';
 import 'ads_grid.dart';
 import 'ad_card.dart';
+import 'featured_banner.dart';
 import '../../../core/utils/ad_placement.dart';
 import '../../../core/l10n/app_language.dart';
 
@@ -59,10 +60,10 @@ class _FeaturedAdsState extends State<FeaturedAds> {
     return featured;
   }
 
-  Widget _row(String title, List<Ad> ads, {bool banner = false}) {
+  Widget _row(String title, List<Ad> ads) {
     if (ads.isEmpty) return const SizedBox.shrink();
     return LayoutBuilder(builder: (context, constraints) {
-      final width = (constraints.maxWidth * (banner ? .87 : .62)).clamp(190.0, banner ? 480.0 : 280.0).toDouble();
+      final width = (constraints.maxWidth * .62).clamp(190.0, 280.0).toDouble();
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
           child: Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
@@ -99,7 +100,10 @@ class _FeaturedAdsState extends State<FeaturedAds> {
         final placement = HomePlacement.fromAds(ads);
         if (placement.banner.isEmpty) return AdsGrid(ads: placement.recent);
         return Column(children: [
-          _row(context.tr('Recién agregado', 'Recently added'), placement.banner, banner: true),
+          FeaturedBanner(
+            key: ValueKey(placement.banner.map((ad) => ad['id']).join(',')),
+            ads: placement.banner,
+          ),
           if (placement.grid.isNotEmpty) AdsGrid(ads: placement.grid),
           _row(context.tr('Vehículos destacados', 'Featured vehicles'), placement.vehicles),
           _row(context.tr('Bienes raíces destacados', 'Featured real estate'), placement.realEstate),
