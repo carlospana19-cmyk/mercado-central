@@ -1,10 +1,11 @@
 mcI18nAdd("en", {
 "Autos Usados": "Used Cars",
 /* ===== Navbar / buscador ===== */
-"Menú": "Menu", "Mi perfil": "My profile", "Cerrar Sesión": "Log out", "Iniciar sesión": "Log in",
+"Menú": "Menu", "Favoritos": "Favorites", "Mi perfil": "My profile", "Cerrar Sesión": "Log out", "Iniciar sesión": "Log in",
 "Publicar anuncio": "Post an ad", "Mi Panel": "My dashboard", "Cerrar menú": "Close menu", "Abrir menú": "Open menu",
 "Cerrar búsqueda": "Close search", "Buscar": "Search", "Idioma": "Language",
 "¿Qué buscas? Ej: propiedades, autos, servicios": "What are you looking for? E.g. properties, cars, services",
+"¿Qué estás buscando?": "What are you looking for?",
 "Buscar con una foto": "Search with a photo",
 "La imagen es muy grande. Elige una de hasta 15 MB.": "The image is too large. Choose one up to 15 MB.",
 "No pude preparar la imagen. Prueba con otra.": "I couldn't prepare the image. Try another one.",
