@@ -1,6 +1,6 @@
 import {esc as escaparHtml} from './utilidades-ui.js'
 export const COLUMNAS_DETALLE = [
-    'id', 'user_id', 'titulo', 'descripcion', 'precio', 'provincia', 'distrito', 'ubicacion',
+    'id', 'user_id', 'titulo', 'descripcion', 'precio', 'precio_original', 'provincia', 'distrito', 'ubicacion',
     'url_portada', 'url_galeria', 'url_video', 'atributos_clave', 'fecha_publicacion', 'visitas',
     'is_sold'
 ].join(', ');

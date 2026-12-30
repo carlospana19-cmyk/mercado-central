@@ -83,3 +83,7 @@
 .mc-price-drop del{font-variant-numeric:tabular-nums}
 .mc-price-drop-label{background:#e7f5ed;color:#17643d;border-radius:4px;padding:2px 5px;font-weight:700}
 .elite-banner-price .mc-price-drop{font-size:14px}
+
+/* The verified reduction remains beside the detail price, outside the live price element. */
+.detail-price-drop{margin:-12px 0 16px}
+.detail-price-drop .mc-price-drop{font-size:14px}

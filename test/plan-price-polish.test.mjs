@@ -24,7 +24,7 @@ test('cascade 5 + 6 + categories, no duplicate/sold/expired/free placement',()=>
  assert.ok(!fallback.includes('elite-banner-slide'));
  assert.ok(!renderHome([ad(1,'destacado',{is_sold:true})]).includes('data-ad-id'));
 });
-test('discount is calculated only from valid lower price; rollout gated',()=>{
+test('discount defaults to verified server-managed prior price; optional gate remains',()=>{
  const x=ad(1,'free',{precio_original:1000});
  assert.deepEqual(rebajaPrecio(x),{anterior:'B/. 1,000',porcentaje:20});
  assert.equal(rebajaPrecio({...x,precio:1100}),null);
@@ -32,7 +32,10 @@ test('discount is calculated only from valid lower price; rollout gated',()=>{
  assert.equal(rebajaPrecio({...x,precio:999}),null);
  assert.equal(rebajaPrecio({...x,precio_original:'NaN'}),null);
  assert.equal(rebajaPrecio({...x,is_sold:true}),null);
- assert.equal(rebajaHTML(x),'');
+ assert.equal(rebajaHTML(x,false),'');
+ assert.match(rebajaHTML(x),/−20%/);
+ assert.match(rebajaHTML({...x,precio:15000,precio_original:20000}),/−25%/);
+ assert.equal(rebajaHTML({...x,precio_original:null}),'');
  assert.match(tarjetaAnuncioHTML(x,{rebajasVerificadas:true}),/−20%/);
  assert.match(renderHome([ad(2,'destacado',{precio_original:1000})],{rebajasVerificadas:true}),/−20%/);
 });

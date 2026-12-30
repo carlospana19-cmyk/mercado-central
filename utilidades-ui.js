@@ -68,7 +68,7 @@ export function rebajaPrecio(ad) {
     if (porcentaje < 1) return null;
     return {anterior: precioTexto({precio:anterior}), porcentaje};
 }
-export const REBAJAS_VERIFICADAS = false; // Habilitar SOLO al aplicar y verificar el SQL de revisión.
+export const REBAJAS_VERIFICADAS = true; // Supabase: tg_mc_registrar_rebaja_precio verificado.
 export function rebajaHTML(ad, verified = REBAJAS_VERIFICADAS) {
     const r = verified ? rebajaPrecio(ad) : null;
     return r ? `<span class="mc-price-drop"><del aria-label="Precio anterior">${esc(r.anterior)}</del><span class="mc-price-drop-label" title="Precio reducido">−${r.porcentaje}%</span></span>` : '';
