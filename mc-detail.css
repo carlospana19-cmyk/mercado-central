@@ -391,3 +391,10 @@
 @media(max-width:960px){
   .mc-toast-compartir{bottom:calc(80px + env(safe-area-inset-bottom,0px))}
 }
+
+#report-ad button {font:inherit;border:1px solid #8b5a36;background:#fff;color:#644019;border-radius:8px;padding:.6rem .85rem;cursor:pointer}
+#report-ad dialog::backdrop {background:#000a;}
+#report-ad {margin:.75rem 0;}
+#report-ad dialog {max-width:min(440px,94vw);border:0;border-radius:12px;padding:20px;}
+#report-ad label {display:grid;gap:5px;margin:12px 0;}
+#report-ad textarea,#report-ad select {width:100%;font:inherit;}

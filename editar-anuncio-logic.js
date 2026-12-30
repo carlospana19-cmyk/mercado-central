@@ -1,3 +1,4 @@
+import {preserveExistingMedia} from './ad-existing-media.js';
 // editar-anuncio-logic.js - VERSIÓN FINAL CON CAMPOS DE VEHÍCULO
 
 import { supabase } from './supabase-client.js';
@@ -1756,7 +1757,7 @@ if (ad.url_galeria && Array.isArray(ad.url_galeria) && ad.url_galeria.length > 0
         const updateData = {
             titulo: formData.get('titulo') || '',
             descripcion: formData.get('descripcion') || '',
-            precio: parseInt(formData.get('precio'), 10) || 0,
+            precio: Number(formData.get('precio')) || 0,
             categoria: selectedMainCategory || '',
             subcategoria: selectedSubcategory || '',
             provincia: formData.get('provincia') || '',
@@ -1867,6 +1868,16 @@ if (ad.url_galeria && Array.isArray(ad.url_galeria) && ad.url_galeria.length > 0
         // Debug log
         console.log('DATOS A ENVIAR:', updateData);
 
+        if (updateData.atributos_clave) {
+            const {data: fresh, error: readError} = await supabase.from('anuncios').select('atributos_clave')
+                .eq('id', adIdNum).eq('user_id', user.id).maybeSingle();
+            if (readError || !fresh) {
+                alert('No se pudo comprobar el anuncio. Recarga para reintentar.');
+                if (saveButton) {saveButton.disabled=false;saveButton.textContent='Guardar cambios';}
+                return;
+            }
+            updateData.atributos_clave = JSON.stringify(preserveExistingMedia(fresh.atributos_clave, attrs));
+        }
         // === UPDATE SUPABASE ===
         const { data: updatedAd, error: updateError } = await supabase
             .from('anuncios')

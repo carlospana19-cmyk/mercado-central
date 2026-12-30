@@ -172,3 +172,24 @@ mcI18nAdd("en", {
 "El análisis tardó demasiado. Intenta de nuevo.": "Photo analysis took too long. Please try again.",
 "Búsqueda por foto cancelada.": "Photo search cancelled."
 });
+
+// Reporting and price reductions.
+mcI18nAdd("en", {
+  "Anuncios recientes": "Recent listings",
+  "Precio anterior": "Previous price",
+  "Precio reducido": "Price reduced",
+  "Reportar anuncio": "Report listing",
+  "Motivo": "Reason",
+  "Selecciona un motivo": "Select a reason",
+  "Detalle opcional": "Optional details",
+  "Enviar reporte": "Submit report",
+  "Posible fraude o estafa": "Possible fraud or scam",
+  "Contenido inapropiado u ofensivo": "Inappropriate or offensive content",
+  "Producto o servicio prohibido": "Prohibited product or service",
+  "Información falsa o engañosa": "False or misleading information",
+  "Spam o anuncio repetido": "Spam or duplicate listing",
+  "Otro motivo": "Other reason",
+  "Ya reportaste este anuncio.": "You have already reported this listing.",
+  "Reporte enviado.": "Report submitted.",
+  "No se pudo enviar el reporte. Intenta de nuevo.": "Could not submit the report. Please try again."
+});

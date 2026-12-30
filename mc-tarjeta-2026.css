@@ -77,3 +77,13 @@
 /* FASE 1-B: un solo color de acción en todo el sitio — "Aplicar filtros" pasa de accion a naranja */
 .btn-apply-filters{background:#FA6406}
 .btn-apply-filters:hover{background:#E05A00}
+
+/* Price reductions: compact, legible, independent of the plan badge. */
+.mc-price-drop{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;line-height:1.3;font-weight:500;color:#64748b;margin:2px 0;letter-spacing:normal}
+.mc-price-drop del{font-variant-numeric:tabular-nums}
+.mc-price-drop-label{background:#e7f5ed;color:#17643d;border-radius:4px;padding:2px 5px;font-weight:700}
+.elite-banner-price .mc-price-drop{font-size:14px}
+
+/* The verified reduction remains beside the detail price, outside the live price element. */
+.detail-price-drop{margin:-12px 0 16px}
+.detail-price-drop .mc-price-drop{font-size:14px}

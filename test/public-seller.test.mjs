@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import {readFileSync} from 'node:fs'
 import * as seller from '../seller-public.js'
-import {esc} from '../utilidades-ui.js'
+import {esc,rebajaHTML} from '../utilidades-ui.js'
 
 const read = p => readFileSync(new URL('../'+p,import.meta.url),'utf8')
 const guard = read('auth-logic.js').match(/export async function checkUserLoggedIn[^]*?\n}/)[0].replace('export ','')
@@ -20,13 +20,24 @@ test('visitante sigue el enlace del detalle al perfil público',async()=>{
     const render = read('pages/detalle-producto.jsx').match(/function initialHTML[^]*?\n}/)[0]
     const ad = {user_id:id,profiles:{nombre_negocio:'Tienda'}}
     const html = vm.runInNewContext(render+'\ninitialHTML(ad,[])',{
-        shell:read('detalle-producto.html'),ad,esc,galleryMarkup:()=>''})
+        shell:read('detalle-producto.html'),ad,esc,rebajaHTML,galleryMarkup:()=>''})
     const href = html.match(/class="seller-link" href="([^"]+)"/)[1]
     assert.equal(href,'perfil-vendedor.html?id='+id)
     assert.equal(await visit('detalle-producto.html?id=222'),'https://example.org/detalle-producto.html?id=222')
     assert.equal(await visit(href),'https://example.org/'+href)
     for (const path of ['perfil-vendedor','perfil-vendedor/','PERFIL-VENDEDOR.html/'])
         assert.equal(await visit(path),'https://example.org/'+path)
+})
+
+test('detalle muestra descuento del precio anterior verificado fuera del precio dinámico',()=>{
+    const render = read('pages/detalle-producto.jsx').match(/function initialHTML[^]*?\n}/)[0]
+    const ctx = {shell:read('detalle-producto.html'),esc,rebajaHTML,galleryMarkup:()=>''}
+    const show = ad => vm.runInNewContext(render+'\ninitialHTML(ad,[])',{...ctx,ad})
+    const html = show({precio:15000,precio_original:20000})
+    assert.match(html,/id="product-price">[^<]*<\/div><div class="detail-price-drop">/)
+    assert.match(html,/−25%/)
+    assert.doesNotMatch(show({precio:15000,precio_original:null}),/detail-price-drop/)
+    assert.doesNotMatch(show({precio:21000,precio_original:20000}),/detail-price-drop/)
 })
 
 test('el visitante no accede a rutas privadas',async()=>{

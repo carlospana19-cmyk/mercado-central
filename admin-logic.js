@@ -3,9 +3,13 @@
 // =====================================================
 import { supabase } from './supabase-client.js';
 import { esc } from './utilidades-ui.js';
+import { createAdminCRM } from './admin-crm.js';
+import { createAdminModeration } from './admin-reports.js';
 
 // --- ESTADO GLOBAL ---
 let currentAdminUser = null;
+let moderation = null;
+let crm = null;
 let inventarioData = [];
 
 // Diccionario Estético
@@ -48,6 +52,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 function inicializarNavegacion() {
+    crm = createAdminCRM({supabase,doc:document,isAuthorized:()=>Boolean(currentAdminUser),afterChange:cargarUsuarios});
+    document.getElementById("open-crm")?.addEventListener("click",()=>document.querySelector('[data-section="crm"]')?.click());
+    moderation = createAdminModeration({supabase,doc:document,isAuthorized:()=>Boolean(currentAdminUser)});
+    document.getElementById('open-reportes')?.addEventListener('click',()=>document.querySelector('[data-section="reportes"]')?.click());
     const navItems = document.querySelectorAll('.nav-item');
     navItems.forEach(item => {
         item.addEventListener('click', async () => {
@@ -65,6 +73,9 @@ function inicializarNavegacion() {
             if (sectionId === 'tokens') await cargarTokens();
             if (sectionId === 'usuarios') await cargarUsuarios();
             if (sectionId === 'ganancias') await cargarGanancias();
+            if (sectionId === 'reportes') await Promise.all([moderation.load({reset:true}),moderation.refreshCount()]);
+            if (sectionId === 'crm') await crm.load();
+            if (sectionId === 'dashboard') await Promise.all([moderation.refreshCount(),crm.count()]);
         });
     });
 
@@ -107,6 +118,7 @@ function inicializarNavegacion() {
 // ==========================================
 async function cargarDashboard() {
     if (!currentAdminUser) return;
+    await Promise.all([moderation?.refreshCount(),crm?.count()]);
     try {
         const { count: totalAds } = await supabase.from('anuncios').select('*', { count: 'exact', head: true });
         const { count: totalUsr } = await supabase.from('profiles').select('id', { count: 'exact', head: true });

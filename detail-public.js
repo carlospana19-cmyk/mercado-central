@@ -1,18 +1,23 @@
 import {esc as escaparHtml} from './utilidades-ui.js'
 export const COLUMNAS_DETALLE = [
-    'id', 'user_id', 'titulo', 'descripcion', 'precio', 'provincia', 'distrito', 'ubicacion',
+    'id', 'user_id', 'titulo', 'descripcion', 'precio', 'precio_original', 'provincia', 'distrito', 'ubicacion',
     'url_portada', 'url_galeria', 'url_video', 'atributos_clave', 'fecha_publicacion', 'visitas',
     'is_sold'
 ].join(', ');
 
 export function publicGallery(ad, origin) {
-  const images = Array.isArray(ad.url_galeria) ? ad.url_galeria : [ad.url_galeria]
-  const valid = images.filter(x=>typeof x==='string' && x.trim())
-  if (!valid.length && ad.url_portada) valid.push(ad.url_portada)
-  return valid.map(src => {
-    if (/^https?:\/\//i.test(src)) return src
-    return origin+'/storage/v1/object/public/imagenes_anuncios/'+src.split('/').map(encodeURIComponent).join('/')
+  const gallery = Array.isArray(ad.url_galeria) ? ad.url_galeria : [ad.url_galeria]
+  const sources = [ad.url_portada, ...gallery]
+  const images = sources.flatMap(src => {
+    if (typeof src !== 'string' || !src.trim()) return []
+    src = src.trim()
+    if (/^https?:\/\//i.test(src)) {
+      try { const url = new URL(src); return url.username || url.password ? [] : [url.href] } catch { return [] }
+    }
+    if (/^[a-z][a-z0-9+.-]*:/i.test(src) || src.startsWith('//')) return []
+    return [origin+'/storage/v1/object/public/imagenes_anuncios/'+src.split('/').map(encodeURIComponent).join('/')]
   })
+  return [...new Set(images)]
 }
 
 export function galleryMarkup(ad,galleryImages) {

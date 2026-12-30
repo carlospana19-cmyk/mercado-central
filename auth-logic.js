@@ -159,8 +159,11 @@ async function redirectToDestination(userId) {
         console.log('🔐 Admin detectado, redirigiendo a panel...');
         window.location.href = 'admin.html';
     } else {
-        // Usuario normal: ir a index
-        window.location.href = 'index.html';
+        // CRM comercial: solo una membresía verificada por RLS.
+        try {
+            const {data: membership} = await supabase.from('crm_memberships').select('active').eq('user_id',userId).maybeSingle();
+            window.location.href = membership?.active ? '/mi-negocio.html' : 'index.html';
+        } catch {window.location.href = 'index.html';}
     }
 }
 

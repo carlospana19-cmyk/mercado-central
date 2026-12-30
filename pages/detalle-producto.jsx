@@ -1,5 +1,5 @@
 import Head from 'next/head'
-import {esc} from '../utilidades-ui'
+import {esc,rebajaHTML} from '../utilidades-ui'
 import {COLUMNAS_DETALLE, publicGallery, galleryMarkup} from '../detail-public'
 import shell from '../detail-shell.json'
 
@@ -46,8 +46,11 @@ function initialHTML(ad,images) {
     'gallery-wrapper':galleryMarkup(ad,images),
     'seller-line':name ? '<a class="seller-link" href="perfil-vendedor.html?id='+encodeURIComponent(ad.user_id)+'">'+esc(name)+'</a>' : ''
   }
+  const discount = rebajaHTML(ad)
   return shell.replace(/(id="([\w-]+)">)[^<]*/g,(full,start,id)=>
     Object.hasOwn(fields,id) ? start+fields[id] : full)
+    .replace(/(<div class="price" id="product-price">[^<]*<\/div>)/, (_, element) =>
+      element + (discount ? '<div class="detail-price-drop">'+discount+'</div>' : ''))
 }
 
 export default function Detail({ad,images,unavailable}) {
@@ -76,6 +79,6 @@ export default function Detail({ad,images,unavailable}) {
     {unavailable ? <><div id="navbar-container"/><main className="detail-page" id="detail-unavailable">
       <h1>Anuncio no disponible</h1><a href="/resultados.html">Explorar otros anuncios</a>
     </main><div id="footer-container"/></> :
-      <div style={{display:'contents'}} dangerouslySetInnerHTML={{__html:initialHTML(ad,images)}}/>}
+      <><div style={{display:'contents'}} dangerouslySetInnerHTML={{__html:initialHTML(ad,images)}}/><script type="module" src="/detail-enhancements.js" /></>}
   </>
 }
