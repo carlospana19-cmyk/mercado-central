@@ -25,7 +25,7 @@
 
     var KEY = 'mc_lang';
     var SUPPORTED = ['es', 'en'];
-    var VER = '4';
+    var VER = '5';
     var PARTS = ['en-core', 'en-ads', 'en-forms', 'en-account', 'en-legal', 'en-patterns'];
 
     // Carpeta del script (para cargar i18n/*.js desde el mismo sitio)
@@ -292,9 +292,13 @@
             injectStyle();
             var sel = document.createElement('select');
             sel.id = 'mc-lang-select';
-            sel.setAttribute('aria-label', 'Idioma');
-            sel.setAttribute('title', 'Idioma');
-            sel.innerHTML = '<option value="es">Español</option><option value="en">English</option>';
+            // Language names are endonyms. Never translate them (including browser translation).
+            sel.className = 'notranslate';
+            sel.setAttribute('translate', 'no');
+            sel.setAttribute('data-no-i18n', '');
+            sel.setAttribute('aria-label', lang === 'en' ? 'Language' : 'Idioma');
+            sel.setAttribute('title', lang === 'en' ? 'Language' : 'Idioma');
+            sel.innerHTML = '<option value="es" lang="es" translate="no">Español</option><option value="en" lang="en" translate="no">English</option>';
             sel.value = lang;
             sel.addEventListener('change', function (e) { setLang(e.target.value); });
             slot.appendChild(sel);
@@ -303,7 +307,17 @@
 
     function syncSelectors() {
         var sels = document.querySelectorAll('#mc-lang-select');
-        for (var i = 0; i < sels.length; i++) if (sels[i].value !== lang) sels[i].value = lang;
+        for (var i = 0; i < sels.length; i++) {
+            if (sels[i].value !== lang) sels[i].value = lang;
+            sels[i].setAttribute('aria-label', lang === 'en' ? 'Language' : 'Idioma');
+            sels[i].setAttribute('title', lang === 'en' ? 'Language' : 'Idioma');
+            // Repair altered labels without changing option values or the selected language.
+            for (var j = 0; j < sels[i].options.length; j++) {
+                var opt = sels[i].options[j];
+                var label = opt.value === 'es' ? 'Español' : opt.value === 'en' ? 'English' : null;
+                if (label && opt.textContent !== label) opt.textContent = label;
+            }
+        }
     }
 
     /* ------------------------------ carga de diccionarios ------------------------------ */
@@ -339,6 +353,14 @@
         lang = l;
         window.mcLang = l;
         storeLang(l);
+        // A previously shared ?lang=en link must not override a manual selection after reload.
+        try {
+            var current = new URL(location.href);
+            if (current.searchParams.has('lang') && current.searchParams.get('lang') !== l) {
+                current.searchParams.set('lang', l);
+                history.replaceState(history.state, '', current.href);
+            }
+        } catch (e) { /* storage still records the selection */ }
         document.documentElement.setAttribute('lang', l);
         syncSelectors();
         var after = function () {
