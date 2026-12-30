@@ -7,7 +7,7 @@ import 'package:mercadocentral_app/core/l10n/app_language.dart';
 import 'package:mercadocentral_app/core/services/ad_media_upload.dart';
 
 import 'spin_recording.dart';
-import 'sphere_camera_page.dart';
+import 'sphere_video_page.dart';
 import 'tour_viewer.dart';
 
 class TourEditor extends StatefulWidget {
@@ -40,7 +40,7 @@ class _TourEditorState extends State<TourEditor> {
       XFile? file;
       if (camera) {
         final result = await Navigator.push<List<XFile>>(context,
-            MaterialPageRoute(builder: (_) => const SphereCameraPage()));
+            MaterialPageRoute(builder: (_) => const SphereVideoPage()));
         file = result?.single;
         if (file != null) {
           if (!mounted) {

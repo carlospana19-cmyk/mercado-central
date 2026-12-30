@@ -51,6 +51,13 @@ internal class SphereCapture(
                     result.success(listOf(min(size.width,size.height)/focal.toDouble(),
                         max(size.width,size.height)/focal.toDouble()))
                 }
+                "extractVideo" -> {
+                    result.success(SphereVideo.extract(context.cacheDir,
+                        requireNotNull(call.argument<String>("path")),
+                        requireNotNull(call.argument<Number>("elapsedMs")).toLong(),
+                        requireNotNull(call.argument<List<List<Map<String,Any>>>>("groups")),
+                        requireNotNull(call.argument<List<Double>>("sensor"))))
+                }
                 "inspectPhoto" -> {
                     checkPhoto(cachedPhoto(requireNotNull(call.argument<String>("path"))))
                     result.success(true)
@@ -237,6 +244,7 @@ internal class SphereCapture(
                 "compose" -> if(e is java.io.IOException) "sphere_storage" else "compose_processing"
                 "importCapture" -> "archive_invalid"
                 "inspectPhoto" -> "photo_decode"
+                "extractVideo" -> "video_decode"
                 else -> "sphere_capture"
             }
             result.error(code, code, if(call.method=="compose") stage else null)

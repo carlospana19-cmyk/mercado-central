@@ -1,0 +1,92 @@
+name: Android V30 - video esférico guiado
+on:
+  push:
+    branches: [android/v30-video-sphere-review]
+permissions:
+  contents: read
+jobs:
+  panorama:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensamblar una esfera completa desde 46 JPEG sintéticos
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libopencv-dev pkg-config libandroid-json-java
+          g++ -std=c++17 -O2 mercadocentral_app/test/native/SphereEndToEnd.cpp $(pkg-config --cflags --libs opencv4) -o /tmp/sphere-cv-check
+          for width in 2048 3072 4096; do
+            /usr/bin/time -v /tmp/sphere-cv-check "$RUNNER_TEMP/fixture" "$width"
+          done
+      - name: Recuperar y validar ZIP de V29
+        working-directory: mercadocentral_app
+        run: |
+          JSON_JAR=$(dpkg -L libandroid-json-java | grep -E '^/usr/share/java/.*\.jar$' | head -1)
+          kotlinc -cp "$JSON_JAR" android/app/src/main/kotlin/com/example/mercadocentral_app/SphereArchive.kt test/native/SphereArchiveCheck.kt -include-runtime -d /tmp/archive-check.jar
+          java -cp "/tmp/archive-check.jar:$JSON_JAR" com.example.mercadocentral_app.SphereArchiveCheckKt
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.41.9
+          channel: stable
+      - name: Preparar
+        working-directory: mercadocentral_app
+        run: flutter pub get
+      - name: Análisis
+        working-directory: mercadocentral_app
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: Pruebas Flutter
+        working-directory: mercadocentral_app
+        run: flutter test
+      - name: Comprobar cobertura nativa
+        working-directory: mercadocentral_app
+        run: |
+          if command -v kotlinc >/dev/null 2>&1; then
+            kotlinc android/app/src/main/kotlin/com/example/mercadocentral_app/SphereCoverage.kt test/native/SphereCoverageCheck.kt -include-runtime -d /tmp/coverage-check.jar
+            java -jar /tmp/coverage-check.jar
+            kotlinc android/app/src/main/kotlin/com/example/mercadocentral_app/SphereStitch.kt test/native/SphereStitchCheck.kt -include-runtime -d /tmp/stitch-check.jar
+            java -jar /tmp/stitch-check.jar
+          else
+            echo 'Kotlin independiente no disponible en runner; no se ejecutó la prueba nativa.'
+          fi
+      - name: Instalar OpenCV y CMake
+        run: |
+          curl --fail --retry 3 -L https://github.com/opencv/opencv/releases/download/4.12.0/opencv-4.12.0-android-sdk.zip -o "$RUNNER_TEMP/opencv.zip"
+          unzip -q "$RUNNER_TEMP/opencv.zip" -d "$RUNNER_TEMP"
+          test -f "$RUNNER_TEMP/OpenCV-android-sdk/sdk/native/staticlibs/arm64-v8a/libopencv_stitching.a"
+          test -f "$RUNNER_TEMP/OpenCV-android-sdk/sdk/native/jni/OpenCVConfig.cmake"
+          echo "OPENCV_ANDROID_SDK=$RUNNER_TEMP/OpenCV-android-sdk" >> "$GITHUB_ENV"
+          ANDROID_SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [ ! -x "$ANDROID_SDK/cmake/3.22.1/bin/cmake" ]; then
+            SDKMANAGER="$(find "$ANDROID_SDK/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+            test -n "$SDKMANAGER"
+            "$SDKMANAGER" --sdk_root="$ANDROID_SDK" "cmake;3.22.1"
+          fi
+      - name: Compilar APK de revisión
+        working-directory: mercadocentral_app
+        run: flutter build apk --debug --target-platform android-arm64 --build-name 1.0.5 --build-number 300
+      - name: Verificar y preparar APK
+        run: |
+          cp mercadocentral_app/build/app/outputs/flutter-apk/app-debug.apk MercadosCentral-revision-visual-v30.apk
+          unzip -tq MercadosCentral-revision-visual-v30.apk
+          APK=MercadosCentral-revision-visual-v30.apk
+          SDK=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$SDK" verify --verbose "$APK"
+          "$(dirname "$SDK")/aapt" dump badging "$APK" | grep -E "^package:|^application-label:|^native-code:"
+          unzip -p "$APK" lib/arm64-v8a/libmercados_sphere.so > /tmp/libmercados_sphere.so
+          readelf --dyn-syms -W /tmp/libmercados_sphere.so | grep 'SphereCv_nativeCompose'
+          sha256sum "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MercadosCentral-revision-visual-v30
+          path: MercadosCentral-revision-visual-v30.apk
+          if-no-files-found: error
+          retention-days: 7
