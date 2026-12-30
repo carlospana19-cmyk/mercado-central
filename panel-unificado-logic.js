@@ -25,6 +25,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         return;
     }
     currentUserId = user.id;
+    try {
+        const {data: membership} = await supabase.from('crm_memberships').select('active').eq('user_id',user.id).maybeSingle();
+        const crmLink = document.getElementById('my-business-link');
+        if (membership?.active && crmLink) {crmLink.hidden=false;crmLink.style.display='inline-block';}
+    } catch { /* Keep the existing profile usable if CRM is unavailable. */ }
 
     // Las opciones deben existir antes de asignar los valores guardados del perfil.
     await loadLocationOptions();

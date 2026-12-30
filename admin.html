@@ -756,6 +756,7 @@
                 <button type="button" class="nav-item report-nav" data-section="reportes">
                     <span class="label">Reportes y moderación</span>
                 </button>
+                <button type="button" class="nav-item report-nav" data-section="crm"><span class="label">CRM de vendedores</span></button>
                 <div class="nav-item" data-section="tokens">
                     <span class="label">Tokens</span>
                 </div>
@@ -800,6 +801,7 @@
                     <div><p>Reportes pendientes</p><strong id="stat-reportes" aria-live="polite">—</strong></div>
                     <button type="button" class="btn" id="open-reportes">Ver reportes</button>
                 </div>
+                <div class="report-summary"><div><p>Cuentas comerciales</p><strong id="stat-crm" aria-live="polite">—</strong></div><button type="button" class="btn" id="open-crm">Crear cuenta comercial</button></div>
                 <div class="chart-container">
                     <h3>Ingresos por Mes (2026)</h3>
                     <div class="chart-placeholder" id="chart-ganancias">
@@ -886,6 +888,31 @@
             </section>
 
             <!-- REPORTES / MODERACIÓN -->
+            <section class="section" id="section-crm">
+                <div class="section-header"><h2>CRM de vendedores</h2><p>Alta y acceso al panel privado Mi negocio.</p></div>
+                <div class="report-card">
+                  <h3>Crear usuario comercial</h3>
+                  <form method="post" id="crm-create" autocomplete="off">
+                    <div class="form-group"><label for="crm-name">Nombre completo</label><input id="crm-name" name="name" required maxlength="120" autocomplete="off"></div>
+                    <div class="form-group"><label for="crm-business">Empresa o negocio</label><input id="crm-business" name="business" required maxlength="120"></div>
+                    <div class="form-group"><label for="crm-email">Correo de acceso</label><input id="crm-email" name="email" type="email" required maxlength="254" autocomplete="off"></div>
+                    <div class="form-group"><label for="crm-password">Contraseña temporal (mínimo 12 caracteres)</label><input id="crm-password" name="password" type="password" minlength="12" maxlength="72" required autocomplete="new-password"><button type="button" class="btn btn-sm" id="crm-generate">Generar contraseña</button></div>
+                    <label><input type="checkbox" name="verified" required> Confirmo que verifiqué el correo con su titular y tengo su autorización.</label>
+                    <p>Entrega la contraseña temporal de forma privada. El vendedor deberá cambiarla al entrar. No se guarda en este panel.</p>
+                    <button type="submit" class="btn">Crear cuenta</button>
+                  </form>
+                  <p id="crm-create-status" role="status" aria-live="polite"></p>
+                </div>
+                <div class="report-card">
+                  <h3>Habilitar CRM a un usuario existente</h3>
+                  <form method="post" id="crm-enable">
+                    <div class="form-group"><label for="crm-existing">Usuario registrado</label><select id="crm-existing" required><option value="">Selecciona un usuario</option></select></div>
+                    <button class="btn" type="submit">Habilitar CRM</button>
+                  </form>
+                </div>
+                <p id="crm-list-status" role="status" aria-live="polite"></p>
+                <div id="crm-accounts"></div>
+            </section>
             <section class="section" id="section-reportes">
                 <div class="section-header"><h2>Reportes y moderación</h2><p>Revisa las denuncias antes de tomar medidas sobre un anuncio.</p></div>
                 <div class="filters report-filters">
