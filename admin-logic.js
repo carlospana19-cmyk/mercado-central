@@ -3,9 +3,11 @@
 // =====================================================
 import { supabase } from './supabase-client.js';
 import { esc } from './utilidades-ui.js';
+import { createAdminModeration } from './admin-reports.js';
 
 // --- ESTADO GLOBAL ---
 let currentAdminUser = null;
+let moderation = null;
 let inventarioData = [];
 
 // Diccionario Estético
@@ -48,6 +50,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 function inicializarNavegacion() {
+    moderation = createAdminModeration({supabase,doc:document,isAuthorized:()=>Boolean(currentAdminUser)});
+    document.getElementById('open-reportes')?.addEventListener('click',()=>document.querySelector('[data-section="reportes"]')?.click());
     const navItems = document.querySelectorAll('.nav-item');
     navItems.forEach(item => {
         item.addEventListener('click', async () => {
@@ -65,6 +69,8 @@ function inicializarNavegacion() {
             if (sectionId === 'tokens') await cargarTokens();
             if (sectionId === 'usuarios') await cargarUsuarios();
             if (sectionId === 'ganancias') await cargarGanancias();
+            if (sectionId === 'reportes') await Promise.all([moderation.load({reset:true}),moderation.refreshCount()]);
+            if (sectionId === 'dashboard') await moderation.refreshCount();
         });
     });
 
@@ -107,6 +113,7 @@ function inicializarNavegacion() {
 // ==========================================
 async function cargarDashboard() {
     if (!currentAdminUser) return;
+    await moderation?.refreshCount();
     try {
         const { count: totalAds } = await supabase.from('anuncios').select('*', { count: 'exact', head: true });
         const { count: totalUsr } = await supabase.from('profiles').select('id', { count: 'exact', head: true });
