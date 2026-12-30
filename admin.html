@@ -903,6 +903,17 @@
                 </div>
                 <p id="crm-list-status" role="status" aria-live="polite"></p>
                 <div id="crm-accounts"></div>
+                <div class="report-card" id="crm-company-portfolio" style="margin-top:16px">
+                  <h3>Cartera de clientes de la empresa</h3>
+                  <p>Consulta las fichas de cualquier colaborador, incluso los deshabilitados. Las fichas sin asignar se conservan aquí.</p>
+                  <div class="form-group"><label for="crm-portfolio-source">Cartera de</label><select id="crm-portfolio-source"><option value="">Selecciona un colaborador</option><option value="unassigned">Sin asignar</option></select></div>
+                  <div class="form-group"><label for="crm-portfolio-target">Transferir a</label><select id="crm-portfolio-target" disabled><option value="">Selecciona un colaborador activo</option></select></div>
+                  <div class="report-actions"><button type="button" class="btn btn-sm" id="crm-portfolio-refresh">Actualizar cartera</button><button type="button" class="btn btn-sm" id="crm-transfer-all" disabled>Transferir toda la cartera</button></div>
+                  <p>Para transferir, primero deshabilita el colaborador de origen. El destino debe tener su cuenta activa y contraseña personal. Las fichas archivadas también se conservan.</p>
+                  <p id="crm-portfolio-status" role="status" aria-live="polite"></p>
+                  <div id="crm-portfolio-list" class="report-list"></div>
+                  <div class="report-pagination"><button type="button" class="btn btn-sm" id="crm-portfolio-prev" disabled>Anterior</button><span id="crm-portfolio-page"></span><button type="button" class="btn btn-sm" id="crm-portfolio-next" disabled>Siguiente</button></div>
+                </div>
             </section>
             <section class="section" id="section-reportes">
                 <div class="section-header"><h2>Reportes y moderación</h2><p>Revisa las denuncias antes de tomar medidas sobre un anuncio.</p></div>

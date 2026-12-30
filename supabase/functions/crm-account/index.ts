@@ -28,6 +28,19 @@ Deno.serve(handler({
    const result=await service.from("crm_memberships").insert(m);if(result.error?.code==="23505")throw duplicate();checked(result);
   },
   async deleteNewUser(id:string){checked(await service.auth.admin.deleteUser(id))},
+  async listContacts(source:string|null,page:number){
+   const q=service.from("crm_contacts").select("id,owner_id,name,phone,email,interest,budget,stage,followup_date,expiration_date,notes,created_at,archived_at",{count:"exact"});
+   const result=await (source===null?q.is("owner_id",null):q.eq("owner_id",source)).order("created_at",{ascending:false}).order("id").range(page*25,page*25+24);
+   return {contacts:checked(result),count:result.count??0};
+  },
+  async restoreContact(source:string|null,id:string){
+   const q=service.from("crm_contacts").update({archived_at:null}).eq("id",id).not("archived_at","is",null);
+   const result=await (source===null?q.is("owner_id",null):q.eq("owner_id",source)).select("id").maybeSingle();
+   return Boolean(checked(result));
+  },
+  async transfer(actor:string,source:string|null,target:string,contact:string|null){
+   return checked(await service.rpc("crm_transfer_contacts",{p_actor:actor,p_source:source,p_target:target,p_contact:contact}));
+  },
   async setActive(id:string,active:boolean){checked(await service.from("crm_memberships").update({active}).eq("user_id",id).select("user_id").single())},
   async verifyPassword(email:string,password:string,id:string){
    const client=createClient(url,anonKey,opts);

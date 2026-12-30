@@ -20,3 +20,19 @@ test('CRM form has only manual account fields and copy button, no public user se
 
 test('password eye toggles each field without changing its value and localizes labels',()=>{const input={type:'password',value:'Secret!12345'},attrs={},button={setAttribute(k,v){attrs[k]=v}};setPasswordVisibility(input,button,true);assert.equal(input.type,'text');assert.equal(input.value,'Secret!12345');assert.equal(attrs['aria-pressed'],'true');assert.equal(attrs['aria-label'],'Ocultar contraseña');setPasswordVisibility(input,button,false,true);assert.equal(input.type,'password');assert.equal(attrs['aria-label'],'Show password');assert.equal(attrs['aria-pressed'],'false')});
 test('all rotation fields are initially masked and eyes cannot submit the form',()=>{const html=readFileSync(new URL('../mi-negocio.html',import.meta.url),'utf8');assert.equal((html.match(/type="button" class="password-toggle"/g)||[]).length,3);assert.equal((html.match(/id="rotate-[^"]+" type="password"/g)||[]).length,3);assert.match(html,/type="submit" data-en="Change password"/)});
+
+test('company portfolio endpoints require admin; source/target and contact validated',async()=>{
+ const s=setup();s.privileged.listContacts=async (source,page)=>({contacts:[],count:0});s.privileged.transfer=async(actor,source,target,contact)=>{s.calls.push([actor,source,target,contact]);return 2};
+ assert.equal((await s.run(req({action:'list_contacts',source:null,page:0},'seller'))).status,403);
+ assert.equal((await s.run(req({action:'transfer',source:null,target:other,contact:null},'seller'))).status,403);
+ assert.equal((await s.run(req({action:'transfer',source:other,target:other,contact:null}))).status,400);
+ assert.equal((await s.run(req({action:'transfer',source:null,target:other,contact:'fake'}))).status,400);
+ const list=await s.run(req({action:'list_contacts',source:null,page:0}));assert.equal((await list.json()).count,0);
+ const result=await s.run(req({action:'transfer',source:null,target:other,contact:null}));assert.equal((await result.json()).count,2);
+ assert.deepEqual(s.calls,[[id,null,other,null]]);
+});
+test('archived company cards retain notes and dates, escape HTML',async()=>{
+ const {portfolioCard}=await import('../admin-crm-portfolio.js');
+ const html=portfolioCard({id:other,name:'<script>',notes:'<img onerror=bad>',followup_date:'2027-01-05',archived_at:'2026-12-30'},true);
+ assert.match(html,/Archivado/);assert.match(html,/2027-01-05/);assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<img onerror/);assert.match(html,/data-transfer-contact/);assert.match(html,/data-restore-contact/);
+});

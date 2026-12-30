@@ -37,11 +37,25 @@ export function handler({getCaller, privileged}) {
     catch{try{await privileged.deleteNewUser(user.id)}catch{}return reply(500,'provision_failed')}
     return reply(201,'created',{id:user.id});
    }
+   if(b.action==='list_contacts'){
+    if((b.source!==null&&!uuid.test(b.source??''))||!Number.isInteger(b.page)||b.page<0||b.page>100000)return reply(400,'invalid');
+    return reply(200,'contacts',await privileged.listContacts(b.source,b.page));
+   }
+   if(b.action==='restore_contact'){
+    if((b.source!==null&&!uuid.test(b.source??''))||!uuid.test(b.contact??''))return reply(400,'invalid');
+    const restored=await privileged.restoreContact(b.source,b.contact);
+    return reply(200,'restored',{restored});
+   }
+   if(b.action==='transfer'){
+    if((b.source!==null&&!uuid.test(b.source??''))||!uuid.test(b.target??'')||b.source===b.target||!(b.contact===null||uuid.test(b.contact??'')))return reply(400,'invalid');
+    const count=await privileged.transfer(caller.id,b.source,b.target,b.contact);
+    return reply(200,'transferred',{count});
+   }
    if(b.action==='set_active'){
     if(!uuid.test(b.userId??'')||typeof b.active!=='boolean')return reply(400,'invalid');
     await privileged.setActive(b.userId,b.active);return reply(200,'updated');
    }
    return reply(400,'invalid');
-  }catch(e){return reply(e?.code==='duplicate'?409:500,e?.code==='duplicate'?'duplicate':'server_error')}
+  }catch(e){if(e?.code==='22023')return reply(400,'transfer_invalid');if(e?.code==='42501')return reply(403,'forbidden');return reply(e?.code==='duplicate'?409:500,e?.code==='duplicate'?'duplicate':'server_error')}
  };
 }
