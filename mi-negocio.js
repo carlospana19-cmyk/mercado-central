@@ -1,13 +1,16 @@
 import {supabase} from './supabase-client.js';
 import {esc} from './utilidades-ui.js';
-import {crmAlerts,crmStats,crmPayload} from './crm-model.js';
+import {crmAlerts,crmStats,crmPayload,setPasswordVisibility} from './crm-model.js';
 const $=id=>document.getElementById(id);
 const labels={new:['Nuevo','New'],contacted:['Contactado','Contacted'],negotiating:['En negociación','Negotiating'],won:['Venta cerrada','Won'],lost:['No concretada','Lost']};
 let en=localStorage.getItem('mc_lang')==='en',user,rows=[],ready=false,busy=false;
 const tr=(es,eng)=>en?eng:es;
 const say=(es,eng)=>{$('status').textContent=tr(es,eng)};
 const original=new Map(Array.from(document.querySelectorAll('[data-en]')).map(e=>[e,e.textContent]));
-function applyLanguage(){document.documentElement.lang=en?'en':'es';$('lang').textContent=en?'ES':'EN';for(const [e,es] of original)e.textContent=en?e.dataset.en:es;if(ready)render()}
+const passwordToggles=Array.from(document.querySelectorAll('[data-password-for]'));
+function syncPasswordToggles(mask=false){for(const button of passwordToggles){const input=$(button.dataset.passwordFor);setPasswordVisibility(input,button,!mask&&input.type==='text',en)}}
+for(const button of passwordToggles)button.addEventListener('click',()=>{const input=$(button.dataset.passwordFor);setPasswordVisibility(input,button,input.type==='password',en)});
+function applyLanguage(){document.documentElement.lang=en?'en':'es';$('lang').textContent=en?'ES':'EN';for(const [e,es] of original)e.textContent=en?e.dataset.en:es;syncPasswordToggles();if(ready)render()}
 $('lang').onclick=()=>{en=!en;localStorage.setItem('mc_lang',en?'en':'es');applyLanguage()};
 $('logout').onclick=async()=>{await supabase.auth.signOut();location.replace('/login.html')};
 applyLanguage();
@@ -23,10 +26,10 @@ async function access(){
  }catch{say('No se pudo comprobar el acceso.','Could not verify access.')}
 }
 $('rotate').onsubmit=async e=>{
- e.preventDefault();const f=e.currentTarget,d=new FormData(f),b=f.querySelector('button');if(d.get('password')!==d.get('confirm')){say('Las contraseñas no coinciden.','Passwords do not match.');return}
+ e.preventDefault();const f=e.currentTarget,d=new FormData(f),b=f.querySelector('[type=submit]');if(d.get('password')!==d.get('confirm')){say('Las contraseñas no coinciden.','Passwords do not match.');return}
  b.disabled=true;
  try{const {error}=await supabase.functions.invoke('crm-account',{body:{action:'rotate',password:d.get('password'),currentPassword:d.get('currentPassword')}});if(error)throw error;f.reset();await supabase.auth.signOut();location.replace('/login.html?redirect=/mi-negocio.html')}
- catch{say('No se pudo cambiar la contraseña. Revisa la contraseña actual y reintenta.','Could not change password. Check current password and retry.')}finally{f.reset();b.disabled=false}
+ catch{say('No se pudo cambiar la contraseña. Revisa la contraseña actual y reintenta.','Could not change password. Check current password and retry.')}finally{f.reset();syncPasswordToggles(true);b.disabled=false}
 };
 async function load(){
  const all=[];for(let start=0;;start+=500){const r=await supabase.from('crm_contacts').select('*').eq('owner_id',user.id).order('created_at',{ascending:false}).order('id').range(start,start+499);if(r.error){say('No se pudieron cargar los clientes.','Could not load clients.');return}all.push(...r.data);if(r.data.length<500)break}
