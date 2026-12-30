@@ -384,33 +384,44 @@ body{padding-top:76px!important}
   .navbar-moderno:has(>.nav-search) .buttons-nav>button{
     width:44px!important;height:44px!important;
   }
+  /* A single pill: text, camera and search share one visible outline. */
   .navbar-moderno:has(>.nav-search)>.nav-search{
     display:flex!important;order:3;flex:0 0 100%;max-width:none;
-    height:44px!important;margin:0;gap:10px;border:0!important;
-    padding:0!important;background:transparent!important;align-items:center;
+    height:44px!important;margin:0;gap:0;border:0!important;
+    border-radius:22px!important;padding:0!important;background:#fff!important;
+    box-shadow:inset 0 0 0 1.5px var(--ink-300);
+    align-items:center;overflow:visible!important;
+  }
+  .navbar-moderno:has(>.nav-search)>.nav-search:focus-within{
+    box-shadow:inset 0 0 0 1.5px var(--accion-600),0 0 0 3px var(--accion-50);
   }
   .navbar-moderno:has(>.nav-search)>.nav-search .search-field{
     flex:1 1 auto;width:100%;min-width:0;height:44px;
   }
   .navbar-moderno:has(>.nav-search)>.nav-search input{
     width:100%;min-width:0;box-sizing:border-box;height:44px!important;
-    border:1.5px solid var(--ink-300)!important;border-radius:22px!important;
-    padding:0 14px!important;font-size:16px!important;background:#fff!important;
-    margin:0!important;
+    border:none!important;border-radius:22px!important;
+    padding:0 14px!important;font-size:16px!important;background:transparent!important;
+    box-shadow:none!important;outline:none!important;margin:0!important;
   }
   .navbar-moderno:has(>.nav-search)>.nav-search .search-field:has(#btn-camara-bv) input{
-    padding-right:54px!important;text-overflow:ellipsis;
+    padding-right:48px!important;text-overflow:ellipsis;
   }
   .navbar-moderno:has(>.nav-search)>.nav-search .search-field #btn-camara-bv{
-    width:44px!important;height:44px!important;right:3px!important;
+    width:44px!important;height:44px!important;right:0!important;
     display:flex;align-items:center;justify-content:center;
   }
-  .navbar-moderno .nav-search input:focus{border-color:var(--accion-600)!important}
   .navbar-moderno:has(>.nav-search)>.nav-search .btn-search-hero{
     flex:0 0 44px;width:44px!important;height:44px!important;
-    border-radius:50%!important;padding:0!important;
+    border:0!important;border-radius:0 22px 22px 0!important;
+    background:transparent!important;padding:0!important;
   }
-  .navbar-moderno:has(>.nav-search)>.nav-search .btn-search-hero i{color:var(--ink-900)}
+  .navbar-moderno:has(>.nav-search)>.nav-search .btn-search-hero i{
+    color:var(--accion-700);font-size:18px;
+  }
+  .navbar-moderno:has(>.nav-search)>.nav-search .btn-search-hero:hover i{
+    color:var(--ink-900);
+  }
   .navbar-moderno .nav-search .search-suggest{left:0;right:0}
   .navbar-moderno .nav-search-close{display:none!important}
 }
