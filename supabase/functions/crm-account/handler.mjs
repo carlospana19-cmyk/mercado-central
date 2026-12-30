@@ -28,20 +28,14 @@ export function handler({getCaller, privileged}) {
    }
    if(caller.admin!==true)return reply(403,'forbidden');
    if(b.action==='create'){
-    const email=clean(b.email,254).toLowerCase(),name=clean(b.name,120),business=clean(b.business,120);
-    if(!emailRe.test(email)||email.length>254||!name||name.length>120||!business||business.length>120||!validPassword(b.password)||b.verified!==true)return reply(400,'invalid');
-    const user=await privileged.createUser({email,password:b.password,name,business});
+    const email=clean(b.email,254).toLowerCase();
+    const name=email.split('@')[0].slice(0,120);
+    if(!emailRe.test(email)||email.length>254||!name||!validPassword(b.password)||b.verified!==true)return reply(400,'invalid');
+    const user=await privileged.createUser({email,password:b.password,name});
     // Only compensate a user that this request actually created.
-    try{await privileged.createProfile(user.id,{email,name,business});await privileged.insertMembership({user_id:user.id,business_name:business,email,created_by:caller.id,must_change_password:true})}
+    try{await privileged.createProfile(user.id,{email,name});await privileged.insertMembership({user_id:user.id,business_name:name,email,created_by:caller.id,must_change_password:true})}
     catch{try{await privileged.deleteNewUser(user.id)}catch{}return reply(500,'provision_failed')}
     return reply(201,'created',{id:user.id});
-   }
-   if(b.action==='enable'){
-    if(!uuid.test(b.userId??''))return reply(400,'invalid');
-    const target=await privileged.existingUser(b.userId);
-    if(!target?.email||target.isAdmin)return reply(400,'invalid');
-    await privileged.insertMembership({user_id:target.id,business_name:target.business,email:target.email,created_by:caller.id,must_change_password:false});
-    return reply(200,'enabled');
    }
    if(b.action==='set_active'){
     if(!uuid.test(b.userId??'')||typeof b.active!=='boolean')return reply(400,'invalid');

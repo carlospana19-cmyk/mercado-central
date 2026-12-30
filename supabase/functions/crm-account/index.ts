@@ -16,25 +16,18 @@ Deno.serve(handler({
  },
  privileged:{
   async membership(id:string){return checked(await service.from("crm_memberships").select("active,must_change_password").eq("user_id",id).maybeSingle())},
-  async createUser({email,password,name,business}:{email:string,password:string,name:string,business:string}){
-   const result=await service.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{nombre_completo:name,nombre_negocio:business}});
+  async createUser({email,password,name}:{email:string,password:string,name:string}){
+   const result=await service.auth.admin.createUser({email,password,email_confirm:true,user_metadata:{nombre_completo:name}});
    if(result.error){if(result.error.code==="email_exists"||result.error.code==="user_already_exists")throw duplicate();throw result.error}
    if(!result.data.user)throw new Error("missing user");return result.data.user;
   },
-  async createProfile(id:string,{email,name,business}:{email:string,name:string,business:string}){
-   checked(await service.from("profiles").upsert({id,email,nombre_completo:name,nombre_negocio:business},{onConflict:"id"}));
+  async createProfile(id:string,{email,name}:{email:string,name:string}){
+   checked(await service.from("profiles").upsert({id,email,nombre_completo:name},{onConflict:"id"}));
   },
   async insertMembership(m:Record<string,unknown>){
    const result=await service.from("crm_memberships").insert(m);if(result.error?.code==="23505")throw duplicate();checked(result);
   },
   async deleteNewUser(id:string){checked(await service.auth.admin.deleteUser(id))},
-  async existingUser(id:string){
-   const u=checked(await service.auth.admin.getUserById(id)).user;
-   if(!u||!u.email)return null;
-   const p=checked(await service.from("profiles").select("is_admin,nombre_negocio,nombre_completo").eq("id",id).maybeSingle());
-   if(!p)return null;
-   return {id:u.id,email:u.email,isAdmin:p.is_admin,business:(p.nombre_negocio||p.nombre_completo||u.email).slice(0,120)};
-  },
   async setActive(id:string,active:boolean){checked(await service.from("crm_memberships").update({active}).eq("user_id",id).select("user_id").single())},
   async verifyPassword(email:string,password:string,id:string){
    const client=createClient(url,anonKey,opts);

@@ -15,11 +15,11 @@ async function access(){
  try{
   const {data,error}=await supabase.auth.getUser();if(error||!data.user){location.replace('/login.html?redirect=/mi-negocio.html');return}
   user=data.user;
-  const r=await supabase.from('crm_memberships').select('active,must_change_password,business_name').eq('user_id',user.id).maybeSingle();
+  const r=await supabase.from('crm_memberships').select('active,must_change_password').eq('user_id',user.id).maybeSingle();
   if(r.error){say('No se pudo comprobar el acceso. Recarga para reintentar.','Could not verify access. Reload to retry.');return}
   if(!r.data?.active){say('Tu cuenta no tiene CRM habilitado. Contacta con administración.','Your CRM is not enabled. Contact administration.');return}
   if(r.data.must_change_password){$('rotation').hidden=false;say('Antes de entrar, establece una contraseña personal.','Set your personal password before entering.');return}
-  $('business').textContent=r.data.business_name;$('workspace').hidden=false;ready=true;await load();
+  $('business').textContent=user.email||'';$('workspace').hidden=false;ready=true;await load();
  }catch{say('No se pudo comprobar el acceso.','Could not verify access.')}
 }
 $('rotate').onsubmit=async e=>{
